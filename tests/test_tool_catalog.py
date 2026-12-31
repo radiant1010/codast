@@ -213,3 +213,31 @@ def test_source_metadata_never_accepts_local_lookalikes_or_credentials(catalog, 
     assert len(errors) == 1
     assert 'secret' not in str(errors)
     assert not any(c == 'codex' and args[:3] == ['plugin', 'add', 'superpowers@superpowers-marketplace'] for c, args in calls)
+
+
+def test_a_missing_installer_and_unreachable_cli_are_reported_together(catalog, monkeypatch):
+    client, rows, markets, calls, fail, tools = catalog
+    monkeypatch.setattr('app.core.tool_catalog.shutil.which', lambda name: None)
+    def missing(name, configured=''): raise FileNotFoundError('private path')
+    monkeypatch.setattr('app.llm.cli.executable', missing)
+    report = asyncio.run(tools.initialize({}))
+    assert {(error['client'], error['tool']) for error in report['errors']} == {('shared', 'mcp'), ('codex', 'plugins'), ('claude', 'plugins')}
+    assert 'codast init' in report['errors'][0]['message'] and 'private' not in json.dumps(report)
+
+
+def test_a_second_install_in_this_process_is_refused(catalog):
+    *_, tools = catalog
+    async def scenario():
+        async with tools.lock:
+            assert (await tools.read({}))['installing'] is True
+            with pytest.raises(FileExistsError, match='진행 중'): await tools.initialize({})
+    asyncio.run(scenario())
+
+
+def test_the_install_lock_stays_inside_the_application_folder(tmp_path):
+    from app.core.tool_catalog import installation_lock
+    from tests.test_code_view import make_link
+    root = tmp_path/'app'; root.mkdir(); (tmp_path/'elsewhere').mkdir()
+    make_link(root/'.local', tmp_path/'elsewhere')
+    with pytest.raises(ValueError, match='밖'):
+        with installation_lock(root.resolve()): pass

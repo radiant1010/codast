@@ -36,3 +36,22 @@ def test_missing_and_failed_tools(monkeypatch, tmp_path):
     assert result['git']['state'] == 'not_repository'
     assert result['docker']['state'] == 'unavailable'
     assert 'private' not in str(result)
+
+
+def test_broken_answers_are_errors_without_details(monkeypatch, tmp_path):
+    monkeypatch.setattr('app.core.environment.shutil.which', lambda name: name)
+    class Runner:
+        async def run(self, argv, cwd, timeout):
+            if argv[0] == 'git': raise OSError('private path')
+            return 0, 'private not json', ''
+    service = EnvironmentStatus(Runner())
+    service.cache = {n: (0, {}) for n in range(64)}
+    result = asyncio.run(service.read(tmp_path))
+    assert result['git'] == result['docker'] == {'state': 'error'} and len(service.cache) == 1
+
+
+def test_stopped_containers_have_no_open_ports(monkeypatch, tmp_path):
+    monkeypatch.setattr('app.core.environment.shutil.which', lambda name: name)
+    class Runner:
+        async def run(self, argv, cwd, timeout): return 0, '{"Names":"web","State":"exited","Ports":"80/tcp"}' if argv[0] == 'docker' else '', ''
+    assert asyncio.run(EnvironmentStatus(Runner()).read(tmp_path))['ports']['values'] == []

@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.api.routes import router
+from app.core.materials import SensitiveText
 from app.core.orchestrator import Orchestrator
 from app.core.project_manager import ProjectManager
 from app.core.policy_engine import PolicyEngine
@@ -88,7 +89,8 @@ def create_app(workspace_root: Path | None = None, agent=None, db_path: Path | N
 
     async def error(request, exc):
         status = 403 if isinstance(exc, PermissionError) else 409 if isinstance(exc, FileExistsError) else 404 if isinstance(exc, FileNotFoundError) else 400
-        return JSONResponse({"detail": str(exc)}, status_code=status)
+        held = {"sensitive": exc.report} if isinstance(exc, SensitiveText) else {}
+        return JSONResponse({"detail": str(exc), **held}, status_code=status)
 
     for exception in (PermissionError, FileExistsError, FileNotFoundError, ValueError, IsADirectoryError, NotADirectoryError):
         app.add_exception_handler(exception, error)

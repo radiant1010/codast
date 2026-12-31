@@ -187,3 +187,12 @@ def test_invalid_and_unknown_chats(chat):
     assert client.get(BASE + '/plan', params={'chat_id': 'not-a-chat'}).status_code == 422
     assert client.get(BASE + '/plan', params={'chat_id': 'f' * 32}).status_code == 404
     assert client.get('/api/projects/missing/plan', params={'chat_id': 'f' * 32}).status_code == 404
+
+
+def test_unreadable_or_foreign_events_do_not_change_the_plan():
+    from app.core.plan_view import build_plan
+    runs = [{'id': 'r', 'adapter': 'claude', 'status': 'completed'}]
+    row = lambda event: {'run_id': 'r', 'text': event if isinstance(event, str) else json.dumps(event)}
+    assert build_plan(runs, [row('not json'), row('[]'), row({'op': 'create'})])['items'] == []
+    plan = build_plan(runs, [row(create(9, '이전 세션', session=S2)), row(create(1, '분석')), row(update(7, status='completed')), row({'op': 'other', 'session': S})])
+    assert [item['subject'] for item in plan['items']] == ['분석'] and plan['endedWithOpenItems'] is True

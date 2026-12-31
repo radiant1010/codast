@@ -201,3 +201,55 @@ def test_picker_foreground_launch_and_failures(monkeypatch, executable):
     def unavailable(*args,**kwargs): raise OSError('unavailable')
     monkeypatch.setattr('app.core.folder_picker.subprocess.run',unavailable)
     with pytest.raises(ValueError,match='직접 입력'): choose_folder(executable=executable)
+
+
+@pytest.mark.parametrize('client,arguments', [('codex', ['login']), ('claude', ['auth', 'login'])])
+def test_login_instructions_name_the_command_without_starting_it(tmp_path, monkeypatch, client, arguments):
+    monkeypatch.setattr('app.core.connections.executable', lambda *args: 'native.exe')
+    with TestClient(create_app(tmp_path/'ws')) as c:
+        result = c.get(f'/api/clients/{client}/login-instructions').json()
+    assert result['argv'] == ['native.exe', *arguments] and result['state'] == 'user_action_required'
+
+
+def test_connection_check_lists_each_project_and_what_needs_attention(tmp_path, monkeypatch):
+    async def ready(client, path): return {'client': client, 'state': 'installed', 'auth': 'ready'}
+    monkeypatch.setattr('app.core.connections.probe', ready)
+    app = create_app(tmp_path/'ws')
+    app.state.codex_status.read = lambda _: {'state': 'ready'}
+    async def environment(root): return {'git': {'state': 'available'}, 'docker': {'state': 'not_installed'}}
+    app.state.environment_status.read = environment
+    with TestClient(app) as c:
+        for name in ('kept', 'moved'): assert c.post('/api/projects', json={'name': name}).status_code == 201
+        select = app.state.harness.projects.select
+        def missing(name):
+            if name == 'moved': raise FileNotFoundError('private path')
+            return select(name)
+        monkeypatch.setattr(app.state.harness.projects, 'select', missing)
+        response = c.post('/api/connections/check')
+    assert response.json()['attention'] == [
+        {'scope': 'kept', 'tool': 'docker', 'action': 'check_environment', 'state': 'not_installed'}, {'scope': 'moved', 'action': 'check_project_path'}]
+    assert 'private' not in response.text
+
+
+def test_client_endpoints_accept_only_known_clients(tmp_path, monkeypatch):
+    monkeypatch.setattr('app.api.routes.executable', lambda *args: 'claude.exe')
+    monkeypatch.setattr('app.llm.claude_options.claude_version', lambda path: '2.1.300')
+    with TestClient(create_app(tmp_path/'ws')) as c:
+        assert c.post('/api/clients/unknown/login').status_code == 400
+        assert c.put('/api/clients/unknown', json={'path': ''}).status_code == 400
+        assert c.get('/api/clients/claude/options').json()['version'] == '2.1.300'
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows dialog')
+@pytest.mark.parametrize('outcome,message', [('timeout', '대기 시간'), ('missing', '시작하지'), ('failed', '열지 못했습니다')])
+def test_a_folder_dialog_that_fails_points_to_typing_the_path(monkeypatch, outcome, message):
+    import subprocess
+    from types import SimpleNamespace
+    from app.core.folder_picker import choose_folder
+    def run(argv, **kwargs):
+        if outcome == 'timeout': raise subprocess.TimeoutExpired(argv, 60)
+        if outcome == 'missing': raise OSError('private')
+        return SimpleNamespace(returncode=1, stdout='')
+    monkeypatch.setattr('app.core.folder_picker.subprocess.run', run)
+    with pytest.raises(ValueError, match=message) as error: choose_folder()
+    assert '직접 입력' in str(error.value) and 'private' not in str(error.value)

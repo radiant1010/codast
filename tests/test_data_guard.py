@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import socket
 import zipfile
 import pytest
@@ -20,6 +21,23 @@ def test_local_detectors_and_audit_do_not_keep_secrets(monkeypatch):
     assert all(value not in serialized for value in values)
     assert len(report['findings'])>=4
     assert report['status']=='ready'
+
+
+TOKEN='aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7n'
+CREDENTIALS={'aws':'AKIA'+'QWERTYUIOPASDFGH','github':'ghp_'+TOKEN[:36],'gitlab':'glpat-'+TOKEN[:20],'jwt':'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.'+TOKEN,
+             'openai':'sk-'+TOKEN[:20]+'T3BlbkFJ'+TOKEN[:20],'slack':'xoxb-123456789012-'+TOKEN[:24].lower(),'stripe':'sk_live_'+TOKEN[:24],
+             'postgres':'postgres://dbuser:dummy-pass@db','redis':'redis://:dummy-pass@cache',
+             'phone':'010-1234-5678','identity':'900101-1234567'}
+
+
+@pytest.mark.parametrize('kind',CREDENTIALS)
+@pytest.mark.parametrize('text',['{}','{} 확인','접속{}','{}으로 접속','접속{}으로','접속({})입니다','접속은 {}.'])
+def test_values_are_found_directly_beside_korean_text(kind,text):
+    # Python counts Korean letters as word characters, which can hide a value from ASCII-minded boundaries.
+    value=CREDENTIALS[kind]
+    result=guard([Part('L1',text.format(value))],GuardOptions())['parts'][0]['text']
+    assert not any(secret in result for secret in ('dbuser','dummy-pass',value))
+    assert result.startswith(text.partition('{}')[0]) and result.endswith(text.partition('{}')[2])
 
 
 @pytest.mark.parametrize('level',['strong','medium','low','allow'])
@@ -170,6 +188,29 @@ def test_labeled_private_values_keep_masking_with_whitespace(prefix, separator):
     assert result['parts'][0]['text'] == prefix + '담당자' + separator + '홍*동'
 
 
+@pytest.mark.parametrize('text,expected', [
+    ('담당자: 홍길동 / 이메일: kim@example.com / 연락처: 010-1234-5678', '담당자: [인물_01] / 이메일: [이메일_01] / 연락처: [전화_01]'),
+    ('성명: 홍길동, 주민번호: 900101-1234567', '성명: [인물_01], 주민번호: [식별번호_01]'),
+    ('이름: 홍길동  부서: 개발팀  직급: 과장', '이름: [인물_01]  부서: 개발팀  직급: 과장'),
+    ('이름: 홍길동 부서: 개발팀', '이름: [인물_01] 부서: 개발팀'), ('부서: 영업팀 / 이름: 홍길동', '부서: 영업팀 / 이름: [인물_01]'),
+    ('부서 영업팀 이름: 홍길동', '부서 영업팀 이름: [인물_01]'), ('1. 성명: 홍길동 (직급: 과장)', '1. 성명: [인물_01] (직급: 과장)'),
+    ('담당자: 홍길동 / 010-1234-5678', '담당자: [인물_01] / [전화_01]'), ('이름: 홍길동(kim@example.com)', '이름: [인물_01]([이메일_01])'),
+    ('아이디: hong_01 / 비밀번호: Qwer!1234', '아이디: [ID_01] / 비밀번호: [비밀값]'), ('주민번호: 900101-1234567 확인', '주민번호: [식별번호_01] 확인'),
+    # Uncertain rests stay covered: an unknown word is no proof that the private value ended.
+    ('이름: 홍 길동', '이름: [인물_01]'), ('비밀번호: ab, cd/ef gh', '비밀번호: [비밀값]'), ('주민번호: 900101-1234567 홍길동', '주민번호: [식별번호_01] [식별번호_02]'),
+    ('postgres://app:dummy-pass@db.example.com:5432/main', 'postgres://[비밀값]@db.example.com:5432/main'),
+])
+def test_each_labeled_value_in_a_line_is_replaced_on_its_own(text, expected):
+    serials = {}
+    number = lambda kind, digest: serials.setdefault((kind, digest), 1+sum(k == kind for k, _ in serials))
+    assert guard([Part('L1', text)], GuardOptions(privacy_mode='replace'), b'test-only-key', number)['parts'][0]['text'] == expected
+
+
+@pytest.mark.parametrize('text', ['파일 이름: 보고서 최종본', '제품 이름: 무선 키보드', '파일이름: report', '담당자 확인 후 회신', '이름 표기 규칙', 'The host name: server-1'])
+def test_words_that_only_contain_a_label_are_kept(text):
+    assert guard([Part('L1', text)], GuardOptions())['parts'][0]['text'] == text
+
+
 def test_whitespace_without_a_label_separator_finishes_promptly():
     import subprocess
     import sys
@@ -188,3 +229,86 @@ def test_csv_cell_with_leading_carriage_return_keeps_private_label_masking():
     parts, _ = extract('fixture.csv', 'description\n"\r이름: 홍길동"\n'.encode('utf-8'))
     result = guard(parts, GuardOptions())
     assert result['parts'][-1]['text'] == '\r이름: [이름]'
+
+
+# When a real miss or a wrongly covered text turns up, add it here first and then one word or pattern in data_guard.
+CAUGHT = {
+    'phone': ['010.1234.5678', '010 - 1234 - 5678', '010/1234/5678', '010·1234·5678', '010_1234_5678', '010 -- 1234 -- 5678', '010 ..... 1234 ..... 5678', '010,1234,5678', '010|1234|5678', '010-123-4567', '01012345678', '(010) 1234-5678', '(02) 123-4567', '031)123-4567', '070-1234-5678', '+82-10-1234-5678', '+82 (0)10-1234-5678',
+              '2024-01-02 010-1234-5678', '2024.01.02 070 1234 5678', '접속(010-1234-5678)입니다', '1. 010-1234-5678 2건'],
+    'identity': ['900101 - 1234567', '900101.1234567', '900101/1234567', '계좌: 110-123-456789', '입금계좌: 110-123-456789', '급여계좌 : 3333-01-1234567', '환불 계좌번호는 1002-123-456789 입니다',
+                 '계좌번호 110-123-456789', '증권계좌 1234-5678', '계좌 123-45-67890', '국민은행 110-123-456789', '카카오뱅크 3333-01-1234567',
+                 '신한 110-123-456789', '우리 1002-123-456789', '국민 123456-01-123456', '농협 301-1234-5678-91', '하나 123-456789-12345', '기업 123-456789-01-234', '카카오 3333-01-1234567',
+                 '카드번호: 1234567890123456', '법인카드 1234 5678 9012 3456', '카드번호는 1234.5678.9012.3456 입니다', '신용카드 : 3782-822463-10005', '4111111111111111 결제', '5555 5555 5555 4444', '378282246310005 승인'],
+    'secret': ['비번: Hello@3135', '패스워드: Hello@3135', 'PW: Hello@3135', 'pw=Hello@3135', 'DB_PW=ora#cle1', 'Wi-Fi PW : guest2024!', '비밀번호 Hello@3135', '비밀번호는 Hello@3135 입니다', '초기 비번은 abcd1234!', '초기 비번은abcd1234!', '비밀번호Hello@3135',
+               '임시 패스워드 Qwer1234', 'password is Hello@3135', '관리자 비밀번호=Hello@3135'],
+    'user_id': ['아이디 hong_gd', '아이디hong_gd', '로그인 ID: hong_gd', '사용자 ID hong_gd', '계정: admin', '관리자 계정 admin01로 접속', '서버 접속 계정은 deploy_user 입니다'],
+}
+KEPT = ['주문번호 20261231-000123', '접수번호 2024-12-000123', '사업자번호 123-45-67890', '항목 010, 011, 012', 'ISBN 978-89-1234-567-8', '은행 20240102 방문', '계좌 1000000원 이체', '계좌 3개', '카드 결제 3건 120,000원', '카드 2024-12-31 10:30 승인', '카드뉴스 20241231', '연도 2021 2022 2023 2024', '매출 4500 4700 5100 5300', '추적번호 4111111111111112', '비율 0.4111111111111111', '송장 1234-5678-9012', '서버 192.168.0.10', '금액 010,000,000원', '합계 1,900,101,123원', '2024-01-02 09:00~18:00', '버전 10.0.26300', '기간 24.01.02~24.12.31 3회', '| 02 | 1234 | 5678 |',
+        '비밀번호 변경 안내', 'passwordField2 추가', '아이디SSO 통합', '비밀번호는 8자 이상 입력하세요', '비밀번호 8~16자리', '비밀번호는 90일마다 변경', '패스워드 정책 v2.1 배포', '암호 AES-256 적용', 'password required', '계좌 이체 한도 5,000,000원',
+        '계좌 개설일 2024-01-02', '은행 2024-01-02 10:00 방문', '은행 2024-01-02 2024-03-04 거래', '작업 ID: CODAST-WF-01', 'ID 중복 확인', 'id: str', 'User ID is required', '아이디는 SSO로 통합', '아이디 찾기 메뉴',
+        '계정과목: ABC100', '사용자 계정 3개', '계정 관리자 문의', '입력 token 1234', 'user guide 2024']
+
+
+def covered(text, field=''):
+    serials = {}
+    report = guard([Part('본문', text, field)], GuardOptions(privacy_mode='replace'), b'key', lambda kind, digest: serials.setdefault((kind, digest), len(serials)+1))
+    return report['parts'][0]['text'], [item['kind'] for item in report['findings']]
+
+
+@pytest.mark.parametrize('kind,text', [(kind, text) for kind, texts in CAUGHT.items() for text in texts])
+def test_values_are_found_by_their_shape_or_the_word_before_them(kind, text):
+    guarded, kinds = covered(text)
+    assert kinds == [kind] and not re.search(r'\d{4}|Hello|hong|admin0|deploy|ora#', re.sub(r'2024.01.02', '', guarded))
+
+
+@pytest.mark.parametrize('text', KEPT)
+def test_text_that_only_resembles_a_value_is_kept(text):
+    assert covered(text) == (text, [])
+
+
+@pytest.mark.parametrize('text', ['신한 11012345678901', '신한은행11012345678901', '국민) 12345601123456', '우리: 1002123456789', '하나(12345678901234)', '토스 1000-1234-5678', '토스뱅크 | 100012345678', 'NH투자증권 12345678901',
+    '11012345678901 신한은행', '110123456789(농협)', '새마을금고 1234567890123', '우체국 12345678901234', 'SC제일 12345678901', 'K뱅크 100123456789', '부산은행 1234567890123', 'IBK 12345678901234', 'iM뱅크 12345678901'])
+def test_a_long_number_beside_a_bank_name_is_an_account(text):
+    guarded, kinds = covered(text)
+    assert kinds == ['identity'] and not re.search(r'\d{3}', guarded.replace('식별번호_01', '')) and re.sub(r'[\d-]{10,}', '[식별번호_01]', text) == guarded
+
+
+@pytest.mark.parametrize('text', ['부산 1234 5678 9012', '하나 1234567890원', '국민 1,234,567,890명', '제주 2024-12-31 10:30', '제주 202412311030', '기업 123-45-67890', '우리 12345678', '123456789012 우리 팀', '우체국택배 123456789012', '123456789012 우체국 택배', '신한 제3회 2024', '하나 10 20 30 40 50', '또하나 12345678901'])
+def test_everyday_words_that_are_also_bank_names_do_not_cover_other_numbers(text):
+    assert covered(text) == (text, [])
+
+
+def test_a_phone_beside_a_bank_name_stays_a_phone():
+    assert [covered(text)[1] for text in ('부산 051-123-4567', '국민 01012345678', '우리은행 02-1234-5678')] == [['phone']]*3
+
+
+def test_every_hyphenated_form_in_the_official_account_list_is_found():
+    # Main banks in the KFTC CMS account number list of 2026-12-07, with the check digit on its own and joined to the group before it.
+    forms = """3-2-5-1 3-2-6 3-7-1-3 3-8-3 3-2-6-1 3-2-7 3-6-2-2-1 3-6-2-3 3-2-4-2-1 3-2-4-3 4-2-7-1 4-2-8 4-2-5-1 4-2-6 3-3-4 3-4-4 3-6-3 3-9-2 3-4-4-1-1 3-4-4-2
+        6-2-5-1 6-2-6 3-4-4-2-1 3-4-4-3 4-3-6 3-2-9 3-8-1 3-3-7-1 3-3-8 3-2-7-1 3-2-8 3-3-6 2-3-4-4 3-4-3-4 4-2-7 4-2-6-1 4-8-1 5-2-5-1 5-2-6 5-2-6-1 5-2-7
+        3-3-5-1 6-6-1 1-11-1 3-2-2-6-1 3-2-2-7""".split()
+    for form in forms:
+        digits, number = iter('3141592653589793'), []
+        for size in map(int, form.split('-')):
+            number.append(''.join(next(digits) for _ in range(size)))
+        number = '-'.join(number)
+        # Ten digits or fewer also fit business and document numbers, so those need the word.
+        text = number+' 입금' if sum(map(str.isdigit, number)) > 10 else '계좌 '+number+' 입금'
+        assert covered(text)[1] == ['identity'], form
+
+
+def test_an_id_label_counts_only_beside_a_password():
+    assert covered('ID: hong_gd / PW: Hello@3135') == ('ID: [ID_01] / PW: [비밀값]', ['user_id', 'secret'])
+    assert covered('ID : hong_gd\nPW : Hello@3135')[0] == 'ID : [ID_01]\nPW : [비밀값]'
+    assert covered('접속 ID/PW: hong_gd/Hello@3135')[0] == '접속 ID/PW: [비밀값]'
+    assert covered('작업 ID: hong_gd\n담당 부서 확인')[1] == []
+
+
+def test_columns_named_by_the_same_words_are_covered_when_the_value_fits():
+    assert [covered(value, field)[1] for value, field in (('1234567890123456', '법인카드'), ('110-123-456789', '입금 계좌'), ('110-123-456789', '은행'), ('Hello@3135', 'DB PW'), ('admin01', '접속 계정'))] == [['identity'], ['identity'], ['identity'], ['secret'], ['user_id']]
+    assert [covered(value, field)[1] for value, field in (('국민은행', '은행'), ('복리후생비', '계정'), ('1,234', '입력 token'))] == [[], [], []]
+
+
+def test_different_separators_share_one_label():
+    assert covered('010.1234.5678, 010-1234-5678')[0] == '[전화_01], [전화_01]'
+    assert covered('900101-1234567, 900101.1234567')[0] == '[식별번호_01], [식별번호_01]'

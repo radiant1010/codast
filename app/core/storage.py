@@ -24,7 +24,7 @@ class Storage:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 13:
+            if version > 14:
                 raise ValueError("현재 앱보다 새로운 DB 버전입니다.")
             db.execute("PRAGMA journal_mode=WAL")
             if version == 0:
@@ -221,6 +221,17 @@ class Storage:
                     COMMIT;
                 """)
 
+            if version < 14:
+                db.executescript("""
+                    BEGIN IMMEDIATE;
+                    CREATE TABLE IF NOT EXISTS guard_pseudonym_map (
+                        project TEXT NOT NULL, kind TEXT NOT NULL, digest BLOB NOT NULL, serial INTEGER NOT NULL,
+                        PRIMARY KEY(project,kind,digest), UNIQUE(project,kind,serial)
+                    );
+                    PRAGMA user_version=14;
+                    COMMIT;
+                """)
+
             db.execute('CREATE TABLE IF NOT EXISTS project_ide (project TEXT PRIMARY KEY, ide TEXT NOT NULL)')
 
     def guard_pseudonym_key(self, project):
@@ -230,6 +241,25 @@ class Storage:
             db.execute('INSERT OR IGNORE INTO guard_pseudonym_keys VALUES (?,?)',
                        (project, secrets.token_bytes(32)))
             return bytes(db.execute('SELECT key FROM guard_pseudonym_keys WHERE project=?', (project,)).fetchone()[0])
+
+    @contextmanager
+    def guard_pseudonyms(self, project):
+        """Number keyed digests once per project and kind. The original value is never stored.
+
+        One transaction covers a document: a synced commit per value takes 30s for 2,000 values.
+        """
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+
+            def serial(kind, digest):
+                key = (project, kind, digest)
+                row = db.execute('SELECT serial FROM guard_pseudonym_map WHERE project=? AND kind=? AND digest=?', key).fetchone()
+                if row:
+                    return row[0]
+                return db.execute('INSERT INTO guard_pseudonym_map SELECT ?,?,?,COALESCE(MAX(serial),0)+1 FROM guard_pseudonym_map '
+                                  'WHERE project=? AND kind=? RETURNING serial', (*key, project, kind)).fetchone()[0]
+
+            yield serial
 
     @staticmethod
     def _chat_id(db, project, task):

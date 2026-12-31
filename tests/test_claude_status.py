@@ -181,3 +181,35 @@ def test_repeated_rate_limits_back_off_and_reset_after_success(monkeypatch):
         if not outcomes:
             break
     assert calls == [0, 60, 180, 420, 480]
+
+
+@pytest.mark.parametrize('stored,state', [
+    (None, 'credentials_unavailable'), ('not json', 'credentials_unavailable'), ('[]', 'credentials_unavailable'), ('{"claudeAiOauth": {"accessToken": " "}}', 'credentials_unavailable'),
+    ('{"claudeAiOauth": {"accessToken": "old", "expiresAt": 1000}}', 'token_expired')])
+def test_missing_or_expired_logins_send_nothing(usage_transport, tmp_path, stored, state):
+    module, _, calls, _ = usage_transport
+    path = tmp_path/'.credentials.json'
+    path.unlink() if stored is None else path.write_text(stored, encoding='utf-8')
+    with pytest.raises(module.UsageError) as error: module.query_status('claude.exe')
+    assert error.value.state == state and calls == []
+
+
+@pytest.mark.parametrize('stdout,code', [('[]', 0), ('{"loggedIn": true, "authMethod": "claude.ai"}', 1), ('{"loggedIn": "yes"}', 0)])
+def test_unclear_login_answers_are_errors(usage_transport, monkeypatch, stdout, code):
+    module, _, calls, _ = usage_transport
+    monkeypatch.setattr(module.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(returncode=code, stdout=stdout))
+    with pytest.raises(module.UsageError) as error: module.query_status('claude.exe')
+    assert error.value.state == 'error' and calls == []
+
+
+def test_environment_token_oversized_answer_and_odd_retry_time(usage_transport, monkeypatch):
+    module, auth, calls, response = usage_transport
+    auth['authMethod'] = 'oauth_token'
+    monkeypatch.setenv('CLAUDE_CODE_OAUTH_TOKEN', 'test-environment-token')
+    module.query_status('claude.exe')
+    assert calls[-1][2]['Authorization'] == 'Bearer test-environment-token'
+    response.read = lambda size: b'x'*size
+    with pytest.raises(module.UsageError): module.query_status('claude.exe')
+    response.status, response.getheader = 429, lambda name: 'soon'
+    with pytest.raises(module.UsageError) as error: module.query_status('claude.exe')
+    assert error.value.retry_after == 60

@@ -1,3 +1,4 @@
+import json
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -5,7 +6,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core import document_vault
+from app.core.document_vault import DocumentVault, vault_lock
 from app.main import create_app
+from tests.test_code_view import make_link
 
 
 @pytest.fixture
@@ -291,8 +295,7 @@ def test_ordinary_file_api_cannot_read_vault(tmp_path):
 def test_linked_folder_is_rejected(vault, tmp_path):
     c, app, base, root, identity = vault
     link = tmp_path / 'linked'
-    try: link.symlink_to(root, target_is_directory=True)
-    except OSError: pytest.skip('OS does not permit symlink creation')
+    make_link(link, root)
     assert c.put(base, json={'path': str(link / '.codast-documents'), 'mode': 'create', 'expected_connection_id': identity}).status_code == 403
 
 
@@ -367,3 +370,134 @@ def test_document_integrity_checks_survive_python_optimization(optimization):
         target[path[-1]] = value
         with pytest.raises(ValueError, match='문서 상태가 손상되었습니다'):
             store.document(None, catalog, 'document')
+
+
+# Damaged folders are named, never repaired or trusted -------------------------
+
+@pytest.fixture
+def opened(vault):
+    """The vault behind the API, for states that no request can produce."""
+    client, app, base, root, identity = vault
+    return DocumentVault(app.state.harness.projects), root, identity
+
+
+def edit_catalog(root, **values):
+    path = root/'catalog.json'
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding='utf-8')), **values}), encoding='utf-8')
+
+
+@pytest.mark.parametrize('values,message', [
+    ({'schema': 2}, '지원하지 않거나'), ({'vault_id': 'x'}, '지원하지 않거나'), ({'workflows': []}, '워크플로 목록'), ({'workflows': {'x': 'y'}}, '워크플로 목록'),
+    ({'documents': []}, '문서 목록'), ({'documents': {'other': 'x'}}, '문서 목록'), ({'next_number': 0}, '문서 번호 정보'), ({'next_number': True}, '문서 번호 정보'),
+    ({'documents': {'CDS-DOC-007': 'x'}, 'next_number': 7}, '충돌'), ({'documents': {'CDS-DOC-001': 7}, 'next_number': 2}, '참조')])
+def test_damaged_catalogs_are_refused_with_the_reason(opened, values, message):
+    store, root, identity = opened
+    edit_catalog(root, **values)
+    with pytest.raises(ValueError, match=message): store.read('sample', identity, 'CDS-DOC-001')
+
+
+@pytest.mark.parametrize('change', [
+    {'revision': 0}, {'title': 7}, {'reviews': {}}, {'history': None}, {'pending': 1}, {'approved': 5}, {'id': 'CDS-DOC-999'},
+    {'reviews': [{'number': 1}]}])
+def test_damaged_documents_are_listed_as_issues_and_cannot_be_opened(opened, change):
+    store, root, identity = opened
+    state = store.create('sample', identity, '요구사항', '초안')
+    with store.opened('sample', identity) as (folder, catalog):
+        catalog['documents'][state['id']] = store.put_object(folder, {**state, **change})
+        edit_catalog(folder, documents=catalog['documents'])
+    listed = store.list('sample', identity)
+    assert listed['documents'] == [] and [issue['id'] for issue in listed['issues']] == [state['id']]
+    with pytest.raises(ValueError, match='문서 상태'): store.read('sample', identity, state['id'])
+
+
+def test_an_edited_object_fails_its_content_check(opened):
+    store, root, identity = opened
+    state = store.create('sample', identity, '요구사항', '초안')
+    digest = json.loads((root/'catalog.json').read_text(encoding='utf-8'))['documents'][state['id']]
+    (root/'objects'/f'{digest}.json').write_text('{}', encoding='utf-8')
+    with pytest.raises(ValueError, match='내용 검증'): store.read('sample', identity, state['id'])
+
+
+@pytest.mark.parametrize('content', [None, '{', '[]', '{"path": 1}'])
+def test_damaged_or_missing_connection_details(opened, content):
+    store, root, identity = opened
+    path = store.binding_path('sample')
+    if content is None: path.unlink()
+    else: path.write_text(content, encoding='utf-8')
+    with pytest.raises(ValueError): store.list('sample', identity)
+    assert (root/'catalog.json').is_file()
+
+
+def test_a_replaced_or_missing_folder_is_not_used(opened, tmp_path):
+    store, root, identity = opened
+    edit_catalog(root, vault_id='0'*32)
+    with pytest.raises(FileExistsError, match='다릅니다'): store.list('sample', identity)
+    root.rename(tmp_path/'moved')
+    with pytest.raises(FileNotFoundError, match='문서함'): store.list('sample', identity)
+    with pytest.raises(FileExistsError, match='바뀌었습니다'): store.list('sample', 'old-connection')
+
+
+@pytest.mark.parametrize('path,error', [('relative', ValueError), (Path(Path.cwd().anchor), ValueError)])
+def test_storage_needs_a_full_folder_path(opened, path, error):
+    store, _, identity = opened
+    with pytest.raises(error, match='전체 경로'): store.connect('sample', path, 'create', identity)
+
+
+def test_storage_never_goes_into_credential_folders_or_an_occupied_place(opened, tmp_path):
+    store, root, identity = opened
+    with pytest.raises(PermissionError, match='인증'): store.connect('sample', tmp_path/'.git/.codast-documents', 'create', identity)
+    with pytest.raises(ValueError, match='.codast-documents'): store.connect('sample', tmp_path/'plain', 'create', identity)
+    with pytest.raises(FileExistsError, match='이미 있는'): store.connect('sample', root, 'create', identity)
+    with pytest.raises(FileNotFoundError, match='기존 문서함'): store.connect('sample', tmp_path/'missing/.codast-documents', 'connect', identity)
+    with pytest.raises(ValueError, match='생성 또는 연결'): store.connect('sample', tmp_path/'x/.codast-documents', 'other', identity)
+    assert store.list('sample', identity)['documents'] == []
+
+
+def test_another_process_holding_the_lock_is_reported(opened):
+    store, root, identity = opened
+    with vault_lock(root), pytest.raises(FileExistsError, match='사용 중'):
+        store.list('sample', identity)
+    assert store.list('sample', identity)['issues'] == []
+
+
+def test_size_and_count_limits_leave_saved_documents_unchanged(opened, monkeypatch):
+    store, root, identity = opened
+    state = store.create('sample', identity, '요구사항', '초안')
+    for title, content in ((' ', '본문'), ('제'*121, '본문'), ('제목', '가'*200001)):
+        with pytest.raises(ValueError, match='제목은'): store.create('sample', identity, title, content)
+    monkeypatch.setattr(document_vault, 'MAX_DOCUMENTS', 1)
+    with pytest.raises(ValueError, match='100개까지'): store.create('sample', identity, '둘째', '본문')
+    monkeypatch.setattr(document_vault, 'MAX_REVIEWS', 0)
+    with pytest.raises(ValueError, match='검토 버전'): store.change('sample', identity, state['id'], 1, 'submitted', reason='확인')
+    monkeypatch.setattr(document_vault, 'MAX_FILE', 10)
+    with pytest.raises(ValueError, match='크기 한도'): document_vault.atomic_write(root/'large.json', {'text': 'x'*20})
+    with pytest.raises(ValueError, match='크기 한도'): document_vault.read_json(root/'catalog.json')
+    monkeypatch.undo()
+    assert store.read('sample', identity, state['id'])['revision'] == 1 and not (root/'large.json').exists()
+
+
+def test_review_steps_are_checked_in_order(opened):
+    store, _, identity = opened
+    state = store.create('sample', identity, '요구사항', '초안')
+    change = lambda action, **values: store.change('sample', identity, state['id'], store.read('sample', identity, state['id'])['revision'], action, **values)
+    with pytest.raises(FileNotFoundError, match='검토 버전'): store.read_review('sample', identity, state['id'], 1)
+    with pytest.raises(FileNotFoundError, match='문서를'): store.read('sample', identity, 'CDS-DOC-404')
+    with pytest.raises(ValueError, match='변경 이유'): change('submitted', reason=' ')
+    with pytest.raises(ValueError, match='지원하지 않는'): change('published')
+    change('submitted', reason='확인')
+    with pytest.raises(FileExistsError, match='이미 검토'): change('submitted', reason='다시')
+    with pytest.raises(FileExistsError, match='수정할 수 없습니다'): change('saved', title='새 제목', content='본문')
+    with pytest.raises(FileExistsError, match='검토 중인 버전이'): change('approved', number=2, comment='확인')
+    with pytest.raises(ValueError, match='검토 결과'): change('approved', number=1, comment=' ')
+    assert change('rejected', number=1, comment='보완')['pending'] is None
+
+
+@pytest.mark.parametrize('state,message', [
+    ({'steps': [], 'source_refs': []}, '상세 참조'), ({'steps': [], 'source_refs': ['object']}, '상세 내용'),
+    ({'steps': [{'attempts': [{'run_id': 'a', 'version': 1, 'payload_refs': ['text']}]}]}, '실행 참조')])
+def test_damaged_workflow_details_are_refused(opened, state, message):
+    store, root, _ = opened
+    refs = {'object': store.put_object(root, {'other': 1}), 'text': store.put_object(root, {'text': '{"run_id": "b", "version": 1}'})}
+    text = json.dumps(state)
+    for name, digest in refs.items(): text = text.replace(f'"{name}"]', f'"{digest}"]')
+    with pytest.raises(ValueError, match=message): store.workflow(root, store.put_object(root, json.loads(text)))

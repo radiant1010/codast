@@ -279,3 +279,49 @@ def test_open_from_another_origin_is_refused(client, tmp_path):
                            headers={'origin': 'https://elsewhere.test'})
     assert response.status_code == 403
     assert FakePopen.calls == []
+
+
+def test_unknown_ide_and_other_programs_are_refused(client, tmp_path):
+    assert client.put('/api/ides/other', json={'path': ''}).status_code == 400
+    assert client.put('/api/ides/vscode', json={'path': str(touch(tmp_path / 'notepad.exe'))}).status_code == 400
+    configure(client, tmp_path, 'vscode')
+    assert client.put('/api/ides/vscode', json={'path': ''}).json() == {'ide': 'vscode', 'path': ''}
+    assert ide_rows(client)['vscode']['state'] == 'missing'
+
+
+@pytest.mark.parametrize('chosen', [True, False])
+def test_the_ide_picker_returns_the_choice_without_saving_it(client, tmp_path, monkeypatch, chosen):
+    exe, titles = touch(tmp_path / 'installed' / EXE['intellij']), []
+    async def pick(executable, title):
+        titles.append(title)
+        return str(exe) if chosen else None
+    monkeypatch.setattr(client.app.state.folder_picker, 'pick', pick)
+    assert client.post('/api/ides/intellij/executable-picker').json() == {'path': str(exe) if chosen else None}
+    assert titles == ['IntelliJ IDEA 실행 파일을 선택하세요'] and ide_rows(client)['intellij']['state'] == 'missing'
+
+
+def test_a_folder_an_undecided_ide_or_a_failed_launch_is_explained(client, machine, tmp_path, monkeypatch):
+    configure(client, tmp_path, 'vscode', project_ide='vscode')
+    folder = open_file(client, path='app/llm')
+    assert folder.status_code == 400 and '파일을 선택' in folder.text
+    def refused(*args, **kwargs): raise OSError('private')
+    monkeypatch.setattr(subprocess, 'Popen', refused)
+    failed = open_file(client)
+    assert failed.status_code == 400 and '실행하지 못했습니다' in failed.text and 'private' not in failed.text
+
+
+@pytest.mark.skipif(not WINDOWS, reason='simulates the other platform')
+def test_linux_launchers_are_found_on_path_and_in_the_usual_folders(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.core import ide
+    home, opt = tmp_path / 'home', tmp_path / 'opt'
+    script = touch(home / '.local/share/JetBrains/Toolbox/scripts/idea')
+    old, new = (touch(opt / f'idea-IU-{number}' / 'bin/idea.sh') for number in ('243.1.2', '253.28294.334'))
+    code = touch(tmp_path / 'bin/code')
+    real = ide.installations
+    monkeypatch.setattr(ide, 'os', SimpleNamespace(name='posix', environ=os.environ, scandir=os.scandir))
+    monkeypatch.setattr(ide, 'shutil', SimpleNamespace(which=lambda name: str(code) if name == 'code' else None))
+    monkeypatch.setattr(ide, 'installations', lambda folder, *rest: real(opt if folder == '/opt' else folder, *rest))
+    monkeypatch.setattr(Path, 'home', lambda: home)
+    assert ide.discover('vscode') == [str(code)]
+    assert ide.discover('intellij') == [str(new), str(old), str(script)]

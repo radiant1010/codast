@@ -1,12 +1,14 @@
 """#15 CV-1 acceptance: read-only code viewer API (tree, resolve, file, index cache)."""
 import os
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core import code_view
 from app.main import create_app
 
 BASE = '/api/projects/sample'
@@ -316,3 +318,121 @@ def test_concurrent_bare_name_requests_scan_project_root_once(project, monkeypat
     assert [r.status_code for r in responses] == [200] * 8
     assert {r.json()['path'] for r in responses} == {'app/llm/cli.py'}
     assert len(root_scans) == 1, f'project root must be scanned once with os.scandir, got {len(root_scans)}'
+
+
+# States that depend on timing or on the disk, set directly on the index.
+
+@pytest.fixture
+def view(project):
+    client, external, _ = project
+    return client.app.state.code_view, client, external.resolve()
+
+
+def test_resolve_needs_a_short_reference_and_an_existing_absolute_file(project):
+    client, external, _ = project
+    assert resolve(client, 'x' * 1025).status_code in (400, 422)
+    assert resolve(client, str(external / 'app/missing.py')).status_code == 404
+
+
+def test_unfinished_scan_is_reported_as_pending(view, monkeypatch):
+    code, client, root = view
+    monkeypatch.setattr(code_view, 'monotonic', iter(range(0, 1000, 20)).__next__)
+    monkeypatch.setattr(code, '_build', lambda name, index: None)
+    assert resolve(client, 'cli.py').json() == {'pending': True}
+
+
+def test_a_scan_that_never_matches_the_finished_run_is_pending(view, monkeypatch):
+    code, client, root = view
+    index = code_view.FileIndex(root, 'older run', files=['app/llm/cli.py'])
+    index.ready.set()
+    monkeypatch.setattr(code, '_index', lambda *args, **kwargs: index)
+    monkeypatch.setattr(code_view, 'monotonic', iter(range(0, 1000, 4)).__next__)
+    assert resolve(client, 'cli.py').json() == {'pending': True}
+
+
+def test_scan_failure_reaches_the_request_and_the_next_one_starts_over(view, monkeypatch):
+    code, client, root = view
+    real = code._scan
+    def denied(path): raise PermissionError('접근할 수 없습니다.')
+    monkeypatch.setattr(code, '_scan', denied)
+    assert resolve(client, 'cli.py').status_code == 403
+    monkeypatch.setattr(code, '_scan', real)
+    assert resolved_path(client, 'cli.py') == 'app/llm/cli.py'
+
+
+def test_a_miss_in_an_old_index_is_looked_up_once_more(view):
+    code, client, root = view
+    assert resolved_path(client, 'cli.py') == 'app/llm/cli.py'
+    write(root / 'late/added_after.py', 'late\n')
+    code.cache['sample'].created_at -= 60
+    assert resolved_path(client, 'added_after.py') == 'late/added_after.py'
+
+
+def test_files_removed_after_the_scan_are_not_offered(view):
+    code, client, root = view
+    assert resolved_path(client, 'cli.py') == 'app/llm/cli.py'
+    (root / 'app/llm/cli.py').unlink()
+    code.cache['sample'].files.append('.git/cli.py')
+    assert resolve(client, 'cli.py').status_code == 404
+
+
+def test_refresh_during_a_scan_makes_that_scan_start_again(view, monkeypatch):
+    code, client, root = view
+    entered, release, real, scans = Event(), Event(), code._scan, []
+    def slow(path):
+        scans.append(path)
+        if len(scans) == 1:
+            entered.set()
+            assert release.wait(10)
+        return real(path)
+    monkeypatch.setattr(code, '_scan', slow)
+    code.refresh('sample')
+    assert entered.wait(10)
+    code.refresh('sample')
+    release.set()
+    assert resolved_path(client, 'cli.py') == 'app/llm/cli.py'
+    assert scans == [root, root]
+
+
+def test_file_list_stops_at_its_limit_and_remembers_few_projects(view, monkeypatch):
+    code, client, root = view
+    monkeypatch.setattr(code_view, 'MAX_FILES', 3)
+    files, truncated = code._scan(root)
+    assert len(files) == 3 and truncated
+    code.cache.update({f'p{n}': object() for n in range(8)})
+    code.refresh('sample')
+    assert resolve(client, 'nothing-here.py').status_code == 404
+    assert list(code.cache) == ['sample']
+
+
+@pytest.mark.parametrize('broken,error', [('root', PermissionError), ('app', None), ('value', RuntimeError)])
+def test_only_an_unreadable_root_or_a_defect_fails_the_scan(view, monkeypatch, broken, error):
+    code, client, root = view
+    real = os.scandir
+    def scandir(path='.'):
+        if broken == 'root' and Path(path) == root or broken == 'app' and Path(path) == root / 'app': raise PermissionError('denied')
+        if broken == 'value': raise RuntimeError('defect')
+        return real(path)
+    monkeypatch.setattr(os, 'scandir', scandir)
+    if error:
+        with pytest.raises(error): code._scan(root)
+    else:
+        files, _ = code._scan(root)
+        assert 'README.md' in files and not any(name.startswith('app/') for name in files)
+
+
+def test_tree_leaves_out_entries_that_vanish_or_are_not_files(view, monkeypatch):
+    code, client, root = view
+    class Entry:
+        def __init__(self, name, state): self.name, self.state = name, state
+        def is_symlink(self): return False
+        is_junction = is_symlink
+        def is_dir(self, follow_symlinks):
+            if self.state == 'gone': raise FileNotFoundError()
+            return False
+        def is_file(self, follow_symlinks): return self.state == 'file'
+    @contextmanager
+    def scandir(path): yield [Entry('kept.py', 'file'), Entry('gone.py', 'gone'), Entry('device', 'other')]
+    monkeypatch.setattr(code, '_index', lambda *args, **kwargs: None)
+    monkeypatch.setattr(os, 'scandir', scandir)
+    assert code.tree('sample')['entries'] == [{'name': 'kept.py', 'type': 'file'}]

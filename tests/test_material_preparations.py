@@ -35,7 +35,7 @@ def test_preparation_cancel_commit_scope_and_policy(tmp_path):
         assert len(c.get(base+'/materials').json()['materials'])==1
 
 
-@pytest.mark.parametrize('stage',['extract','guard'])
+@pytest.mark.parametrize('stage',['extract','guard','validate_original'])
 def test_disconnect_stops_preparation_without_persistence(tmp_path,monkeypatch,stage):
     app=create_app(tmp_path/'ws');s=app.state.harness;s.projects.create('one')
     from app.core import materials
@@ -51,7 +51,7 @@ def test_disconnect_stops_preparation_without_persistence(tmp_path,monkeypatch,s
         def __init__(self):self.app=app
         async def stream(self):yield b'password=dummy'
         async def receive(self):return {'type':'http.disconnect'}
-    with pytest.raises(ValueError):asyncio.run(prepare('one',Request(),'test.txt'))
+    with pytest.raises(ValueError):asyncio.run(prepare('one',Request(),'test.txt',mode='original' if stage=='validate_original' else 'text'))
     assert s.materials.list('one')==[]
     assert not s.materials.pending
 
@@ -115,3 +115,19 @@ def test_real_http_disconnect_never_saves_or_stages(tmp_path,monkeypatch):
             await task
             sock.close()
     asyncio.run(scenario())
+
+
+def test_preparation_summarizes_notices_and_findings_without_source_values(tmp_path):
+    from tests.test_office_extraction import saved, visual_book
+    with TestClient(create_app(tmp_path/'ws')) as c:
+        c.post('/api/projects',json={'name':'one'});base='/api/projects/one/material-preparations'
+        r=c.post(base+'?filename=visual.xlsx',content=saved(visual_book()))
+        assert r.status_code==201
+        assert r.json()['mode']=='text' and r.json()['findings_count']==0
+        assert '이미지 1건' in r.json()['notices'][0] and '차트 1건' in r.json()['notices'][1]
+        assert r.json()['asset_count'] == ('패턴 B' in r.json()['notices'][0])
+        r=c.post(base+'?filename=list.csv',content='이름,전화번호\n홍길동,010-1234-5678'.encode())
+        assert r.json()['findings_count']==2 and r.json()['notices']==[]
+        assert '홍길동' not in r.text and '5678' not in r.text
+        r=c.post(base+'?filename=plain.txt&mode=original',content=b'hello')
+        assert {k:v for k,v in r.json().items() if k!='token'}=={'mode':'original','notices':[],'findings_count':0,'asset_count':0}

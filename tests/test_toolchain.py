@@ -221,3 +221,78 @@ def test_codex_configuration_accepts_non_bmp_paths():
     args = client_arguments('codex', {'codast-serena': {'command': 'C:/dev/🚀/python.exe'}})
     config = tomllib.loads('\n'.join(args[i+1] for i, arg in enumerate(args) if arg == '-c'))
     assert config['mcp_servers']['codast-serena']['command'] == 'C:/dev/🚀/python.exe'
+
+
+def test_install_errors_and_a_missing_program_leave_a_repairable_state(toolchain):
+    chain, _ = toolchain
+    async def offline(argv, cwd, **kwargs): raise TimeoutError('private proxy')
+    original, chain.runner.run = chain.runner.run, offline
+    with pytest.raises(ValueError, match='네트워크') as error: asyncio.run(chain.initialize(sys.executable))
+    assert 'private' not in str(error.value) and chain.status()['state'] == 'repair_required'
+    async def installs_nothing(argv, cwd, **kwargs): return 0, '', ''
+    chain.runner.run = installs_nothing
+    with pytest.raises(ValueError, match='실행 파일이 없습니다'): asyncio.run(chain.initialize(sys.executable))
+    chain.runner.run = original
+    assert asyncio.run(chain.initialize(sys.executable))['state'] == 'ready'
+
+
+def test_install_never_leaves_the_application_folder(toolchain, tmp_path):
+    from tests.test_code_view import make_link
+    chain, calls = toolchain
+    (tmp_path/'elsewhere').mkdir()
+    make_link(chain.local, tmp_path/'elsewhere')
+    with pytest.raises(ValueError, match='밖'): asyncio.run(chain.initialize(sys.executable))
+    assert calls == [] and list((tmp_path/'elsewhere').iterdir()) == []
+
+
+def prepare(monkeypatch, tmp_path, errors=(), saved=False):
+    from app.core import tool_catalog, toolchain as module
+    monkeypatch.setenv('HARNESS_WORKSPACES', str(tmp_path)); monkeypatch.delenv('HARNESS_DB', raising=False)
+    seen = {}
+    if saved:
+        from app.core.storage import Storage
+        Storage(tmp_path/'.harness/harness.sqlite3').save_client_path('codex', 'C:/tools/codex.exe')
+    async def initialize(self, paths, uv):
+        seen.update(paths=paths, uv=uv)
+        return {'clients': {'codex': {'state': 'installed', 'auth': 'ready'}, 'claude': {'state': 'missing'}}, 'errors': list(errors),
+                'tools': [{'default': True, 'name': 'Serena', 'clients': {'codex': {'state': 'ready'}}}, {'default': False, 'name': 'Optional', 'clients': {}}]}
+    monkeypatch.setattr(tool_catalog.ToolCatalog, 'initialize', initialize)
+    monkeypatch.setattr(sys, 'argv', ['toolchain', '--uv', 'uv.exe'])
+    return module, seen
+
+
+@pytest.mark.parametrize('saved', [False, True])
+def test_init_command_reports_each_client_and_uses_saved_paths(monkeypatch, tmp_path, capsys, saved):
+    module, seen = prepare(monkeypatch, tmp_path, saved=saved)
+    assert module.main() == 0
+    assert seen == {'paths': {'codex': 'C:/tools/codex.exe' if saved else '', 'claude': ''}, 'uv': 'uv.exe'}
+    out = capsys.readouterr().out
+    assert 'codex: CLI=installed, authentication=ready' in out and 'claude: CLI=missing, authentication=unknown' in out
+    assert 'Serena: codex=ready' in out and 'Optional' not in out
+
+
+def test_init_command_fails_when_a_tool_could_not_be_prepared(monkeypatch, tmp_path, capsys):
+    module, _ = prepare(monkeypatch, tmp_path, [{'client': 'codex', 'tool': 'serena', 'message': '설치 실패'}])
+    assert module.main() == 1
+    assert 'codex/serena: 설치 실패' in capsys.readouterr().err
+
+
+def test_serena_wrapper_starts_the_pinned_server_with_only_the_restricted_parts(monkeypatch):
+    import runpy
+    from types import ModuleType
+    from app.core.toolchain import WRAPPER
+    started = []
+    class Factory:
+        def _get_initial_instructions(self): return 'original'
+    class Project:
+        def __init__(self, *, project_config): self.config = project_config
+    serena, mcp, project, command = (ModuleType(name) for name in ('serena', 'serena.mcp', 'serena.project', 'serena.cli'))
+    serena.mcp, mcp.SerenaMCPFactory, project.Project = mcp, Factory, Project
+    command.top_level = lambda: started.append((mcp.SerenaMCPFactory, project.Project))
+    for module in (serena, mcp, project, command): monkeypatch.setitem(sys.modules, module.__name__, module)
+    runpy.run_path(str(WRAPPER), run_name='__main__')
+    (factory, restricted), = started
+    assert factory is not Factory and '승인' not in factory()._get_initial_instructions() and factory()._get_initial_instructions() != 'original'
+    config = type('Config', (), {'ignored_paths': []})()
+    restricted(project_config=config)
+    assert '.env' in config.ignored_paths

@@ -248,3 +248,43 @@ def test_context_keeps_one_snapshot_during_refresh(search, tmp_path, monkeypatch
     monkeypatch.setattr(search, 'connect', connect)
     context = search.context('one', tmp_path, hit['key'])
     assert context['messages'][0]['text'] == 'needle old text'
+
+
+def test_changed_or_unreadable_sessions_are_reported_and_removed(search, tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    identities = [str(uuid4()) for _ in range(4)]
+    recent = datetime.now(timezone.utc).timestamp()
+    listed = [{'id': identity, 'updatedAt': recent, 'name': identity} for identity in identities]
+    monkeypatch.setattr(native_threads, 'list_threads', lambda *a, **k: {'threads': listed, 'next_cursor': None})
+    outcomes = {}
+    def read(root, identity, configured, full):
+        outcome = outcomes.get(identity)
+        if isinstance(outcome, Exception): raise outcome
+        return {'name': identity, 'updatedAt': recent, 'messages': [{'role': 'user', 'text': '검색 대상'}]}
+    monkeypatch.setattr(native_threads, 'read_thread', read)
+    search.rebuild('one', tmp_path)
+    assert len(search.search('one', tmp_path, '검색 대상')['results']) == 4
+    outcomes.update(zip(identities, [PermissionError(), native_threads.ResponseLimitError('응답 한도'), RuntimeError('private')]))
+    search.rebuild('one', tmp_path)
+    status = search.status('one', tmp_path)
+    messages = [error['message'] for error in status['errors']]
+    assert len(messages) == 3 and '응답 한도' in messages and 'private' not in str(messages)
+    assert status['sessions'] == 3 and {row['identity'] for row in search.search('one', tmp_path, '검색 대상')['results']} == set(identities[1:])
+
+
+def test_repeating_page_markers_stop_the_listing(search, tmp_path, monkeypatch):
+    monkeypatch.setattr(native_threads, 'list_threads', lambda *a, **k: {'threads': [], 'next_cursor': 'same'})
+    search.rebuild('one', tmp_path)
+    assert [error['source'] for error in search.status('one', tmp_path)['errors']] == ['codex']
+
+
+def test_empty_queries_deleted_messages_and_closing(search, tmp_path):
+    message = search.storage.add_message('one', '지워질 글', '작업')
+    search.rebuild('one', tmp_path)
+    assert search.search('one', tmp_path, '  ')['results'] == []
+    key = search.search('one', tmp_path, '지워질')['results'][0]['key']
+    with search.storage.connect() as db: db.execute('DELETE FROM messages WHERE id=?', (message,))
+    with pytest.raises(FileNotFoundError, match='원본 메시지'): search.context('one', tmp_path, key)
+    search.closed.set()
+    search.rebuild('one', tmp_path)
+    assert search.status('one', tmp_path)['sessions'] == 1

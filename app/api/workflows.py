@@ -2,6 +2,7 @@ from typing import Literal
 from fastapi import APIRouter, Request, Query
 from fastapi.responses import Response
 from pydantic import Field
+from app.api.materials import screened
 from app.models.schemas import StrictModel
 
 router = APIRouter(prefix='/api/projects/{name}/workflows')
@@ -80,6 +81,7 @@ def parallel_create(name: str, body: ParallelCreate, request: Request):
 
 @router.post('/{identity}/parallel')
 async def parallel_change(name: str, identity: str, body: ParallelChange, request: Request):
+    body = screened(name, body, request, 'comment')
     return request.app.state.workflows.parallel.change(name, identity=identity, **body.model_dump())
 
 
@@ -110,4 +112,5 @@ def export(name: str, identity: str, request: Request, connection_id: str = Quer
 async def change(name: str, identity: str, body: Change, request: Request):
     if body.action == 'run' and not body.instruction.strip():
         raise ValueError('작업 지시를 입력하세요.')
+    body = screened(name, body, request, 'instruction', 'comment')
     return request.app.state.workflows.change(name, identity=identity, **body.model_dump())

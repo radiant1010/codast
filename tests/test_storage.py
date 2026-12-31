@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app.main import create_app
-from app.core.storage import Storage
+from app.core.storage import ExistingRun, Storage
 from app.models.schemas import Command
 
 
@@ -88,3 +88,65 @@ def test_concurrent_writes_and_pagination(tmp_path):
     reopened = Storage(storage.path)
     assert reopened.runs('sample', 1, 0)[0]['id'] == live
     assert reopened.runs('sample', 1, 0)[0]['status'] == 'running'
+
+
+# Guards around runs and chats ---------------------------------------------------
+
+@pytest.fixture
+def storage(tmp_path):
+    return Storage(tmp_path/'data.sqlite3')
+
+
+def test_a_database_from_a_newer_app_is_not_opened(storage):
+    with storage.connect() as db: db.execute('PRAGMA user_version=15')
+    with pytest.raises(ValueError, match='새로운 DB'): Storage(storage.path)
+
+
+def test_a_repeated_request_returns_its_run_and_never_runs_other_content(storage):
+    command = Command(text='질문', task='작업')
+    run = storage.start_run('one', command, 'mock', request_id='a')
+    with pytest.raises(ExistingRun) as repeated: storage.start_run('one', command, 'mock', request_id='a')
+    assert repeated.value.args[0] == run
+    # Older records did not store the chat or the newer options.
+    with storage.connect() as db: db.execute("UPDATE runs SET command=json_remove(command,'$.chat_id','$.material_ids','$.ultracode')")
+    with pytest.raises(ExistingRun): storage.start_run('one', command, 'mock', request_id='a')
+    with pytest.raises(FileExistsError, match='같은 요청'): storage.start_run('one', command.model_copy(update={'text': '다른 질문'}), 'mock', request_id='a')
+
+
+def test_unknown_chats_goals_and_questions_start_nothing(storage):
+    command = Command(text='질문', task='작업')
+    with pytest.raises(FileNotFoundError, match='채팅'): storage.start_run('one', command.model_copy(update={'chat_id': 'none'}), 'mock')
+    with pytest.raises(FileNotFoundError, match='목표'): storage.start_run('one', command, 'mock', work_item_id='none')
+    with pytest.raises(FileNotFoundError, match='질문'): storage.start_run('one', command, 'mock', reply_to='none')
+    with pytest.raises(FileNotFoundError, match='채팅'): storage.add_message('one', '글', '작업', chat_id='none')
+    with pytest.raises(FileNotFoundError, match='채팅'): storage.update_task('one', '작업', chat_id='none')
+    with pytest.raises(FileNotFoundError, match='작업'): storage.update_task('one', '없는 작업')
+    with pytest.raises(FileNotFoundError, match='메시지'): storage.move_message('one', 'none', '작업')
+    with pytest.raises(ValueError, match='에이전트'): storage.attach_native_thread('one', '작업', '.', 'id', 'other')
+    with pytest.raises(ValueError, match='이름'): storage.create_task('one', ' ')
+    assert storage.runs('one', 10, 0) == [] and storage.notifications([], 5) == {'events': [], 'cursor': 5, 'has_more': False}
+
+
+def test_parallel_roles_are_new_read_only_codex_sessions(storage):
+    command = Command(text='질문', task='작업', client='codex', mode='read-only', fresh=True)
+    start = lambda role, adapter='codex', group='g', **change: storage.start_run('one', command.model_copy(update={'task': f'작업 {role}', **change}), adapter,
+                                                                               exclusive=True, parallel_scope=(group, role), initial_metadata={'parallel_group': group, 'parallel_role': role})
+    for wrong in ({'adapter': 'claude'}, {'mode': 'workspace-write'}, {'fresh': False}, {'role': 2}):
+        with pytest.raises(ValueError, match='읽기 전용 Codex'): start(**{'role': 0, **wrong})
+    start(0)
+    for role, group in ((0, 'g'), (1, 'other')):
+        with pytest.raises(FileExistsError, match='다른 실행'): start(role, group=group)
+    start(1)
+    with pytest.raises(FileExistsError, match='실행 중'): storage.start_run('one', command, 'codex', exclusive=True)
+    with pytest.raises(FileExistsError, match='끝난 뒤'): storage.update_task('one', '작업 0', status='done')
+    with pytest.raises(FileExistsError, match='실행 중'): storage.attach_native_thread('one', '새 채팅', '.', 'id')
+
+
+def test_only_the_latest_open_question_can_be_answered(storage):
+    ask = Command(text='질문', task='작업')
+    first = storage.start_run('one', ask, 'mock')
+    with pytest.raises(FileExistsError, match='답변할 수 없는'): storage.start_run('one', ask, 'mock', reply_to=first)
+    storage.finish_run(first, 'completed', output='?', metadata={'question': {'text': '형식은?'}})
+    other = storage.start_run('one', ask.model_copy(update={'text': '다음'}), 'mock')
+    storage.finish_run(other, 'completed', output='답')
+    with pytest.raises(FileExistsError): storage.start_run('one', ask, 'mock', reply_to=first)

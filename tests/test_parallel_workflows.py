@@ -350,3 +350,66 @@ def test_capture_failure_isolated_and_role_recapture_does_not_repeat_peer(parall
     assert saved['steps'][1]['approved'] == 1
     assert len(app.state.harness.storage.runs('sample',100,0)) == 2
     assert act(f,saved,'approve',role=0).json()['status'] == 'done'
+
+
+# What may start, repeat, or be used as the fixed input ----------------------------
+
+def test_only_an_approved_unchanged_and_nonempty_input_is_accepted(parallel):
+    client, app, url, cid, s, config = parallel
+    base = url.rsplit('/', 1)[0]+'/parallel'
+    create = lambda **source: client.post(base, json={**config, 'request_id': uuid4().hex, 'source': {**config['source'], **source}})
+    assert create(version=2).status_code == 409
+    assert create(sha256='0'*64).status_code == 409
+    assert client.post(base, json={**config, 'title': '다른 제목'}).status_code == 409
+    assert create(kind='workflow', identity=s['id'], step=0).status_code == 400
+    vault = app.state.document_vault
+    empty = vault.create('sample', cid, '빈 문서', '')
+    empty = vault.change('sample', cid, empty['id'], empty['revision'], 'submitted', reason='검토')
+    empty = vault.change('sample', cid, empty['id'], empty['revision'], 'approved', number=1, comment='승인')
+    blank = create(identity=empty['id'], expected_revision=empty['revision'], sha256=sha256(b'').hexdigest())
+    assert blank.status_code == 400 and '빈 승인 자료' in blank.text
+
+
+def test_an_approved_workflow_step_can_be_the_input(parallel):
+    client, app, url, cid, s, config = parallel
+    base = url.rsplit('/', 1)[0]
+    flow = client.post(base, json=dict(connection_id=cid, request_id=uuid4().hex, title='순차', materials=[],
+                                       steps=[dict(title='요구사항', client='codex', instruction='정리')])).json()
+    with app.state.document_vault.opened('sample', cid) as (root, catalog):
+        state = app.state.workflows.load(root, catalog, flow['id'])
+        state['steps'][0].update(attempts=[{'run_id': '0', 'version': 1, 'status': 'review', 'output': '승인된 결과'}], approved=1)
+        app.state.workflows.save(root, catalog, state)
+    source = dict(kind='workflow', identity=flow['id'], step=0, version=1, expected_revision=state['revision'], sha256=sha256('승인된 결과'.encode()).hexdigest())
+    create = lambda **change: client.post(base+'/parallel', json={**config, 'request_id': uuid4().hex, 'source': {**source, **change}})
+    created = create()
+    assert created.status_code == 201 and created.json()['source']['content'] == '승인된 결과'
+    assert create(version=2).status_code == 409 and create(step=5).status_code == 400
+
+
+def test_roles_cannot_run_before_the_start_or_without_end(parallel):
+    client, app, url, cid, s, config = parallel
+    assert act(parallel, s, 'retry', role=0).status_code == 400
+    assert act(parallel, {'revision': 99}, 'start').status_code == 409
+    with app.state.document_vault.opened('sample', cid) as (root, catalog):
+        state = app.state.workflows.load(root, catalog, s['id'])
+        state['fixed_at'] = '2026-01-01'
+        state['steps'][0].update(status='failed', attempts=[{'run_id': str(n), 'version': n+1, 'status': 'failed'} for n in range(20)])
+        app.state.workflows.save(root, catalog, state)
+    endless = act(parallel, state, 'retry', role=0, comment='다시')
+    assert endless.status_code == 400 and '20회' in endless.text
+    with pytest.raises(FileExistsError, match='병렬 작업 전용'):
+        app.state.workflows.change('sample', cid, s['id'], state['revision'], 'run', instruction='x', comment='')
+
+
+def test_a_vault_moved_to_a_new_database_can_retry_a_question(parallel, monkeypatch):
+    client, app, url, cid, s, config = parallel
+    async def execute(self, context, cwd, mode, session=None): return AgentResult(adapter='codex', output='새 결과')
+    monkeypatch.setattr('app.llm.cli.CliAdapter.execute', execute)
+    with app.state.document_vault.opened('sample', cid) as (root, catalog):
+        state = app.state.workflows.load(root, catalog, s['id'])
+        state['fixed_at'] = '2026-01-01'
+        state['steps'][0].update(status='question', chat_id='gone', attempts=[{'run_id': 'gone', 'version': 1, 'status': 'question', 'output': '형식은?'}])
+        app.state.workflows.save(root, catalog, state)
+    assert act(parallel, state, 'retry', role=0, comment='텍스트').status_code == 200
+    retried = wait(parallel)['steps'][0]
+    assert retried['attempts'][-1]['output'] == '새 결과' and retried['attempts'][-1]['inputs'][1]['content'] == '형식은?'
