@@ -198,7 +198,13 @@ def labeled_values(text, options):
         if end < 0: end = len(text)
         stops = [found.start() for found in (after, NEXT_FIELD.search(text, start, end)) if found and start < found.start() < end]
         value = text[start:min([end, *stops])].rstrip()
-        if stops: value = re.sub(r'\s+[/|,;·(]+$', '', value) if kind == 'secret' else value.rstrip(' \t/|,;·(')
+        if stops:
+            if kind == 'secret':
+                stripped = value.rstrip('/|,;·(')
+                if stripped != value and stripped[-1:].isspace():
+                    value = stripped.rstrip()
+            else:
+                value = value.rstrip(' \t/|,;·(')
         # '파일 이름: ...' and '부서 영업팀 이름: ...' look alike, so a field name after another word needs a person's name.
         before = text[text.rfind('\n', 0, mark.start())+1:mark.start()]
         joined = before.strip() and before.rstrip()[-1].isalnum() and len(before)-len(before.rstrip()) < 2
@@ -250,7 +256,7 @@ def _stars(value, head, tail=0):
 def partial(value, kind):
     """Mask the way Korean forms do: 홍*동, 010-****-5678, 900101-1******. A value of another shape keeps at most half, up to three characters."""
     if kind == 'name':
-        return re.sub(r'[^\W_]+', lambda word: (word[0][:len(word[0])-1][:1]+'***') if word[0].isascii() else _stars(word[0], len(word[0]) > 1, len(word[0]) > 2), value)
+        return re.sub(r'[^\W_]+', lambda word: word[0][:-1][:1]+'***' if word[0].isascii() else _stars(word[0], len(word[0]) > 1, len(word[0]) > 2), value)
     if kind == 'user_id':
         return value[:min(3, len(value)-1)]+'***'
     if kind == 'email' and re.fullmatch(r'[^\s@]+@[^\s@]+', value):

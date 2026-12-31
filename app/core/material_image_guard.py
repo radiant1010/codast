@@ -5,6 +5,7 @@ Nothing here falls back to the source picture: every failure excludes it and nam
 from difflib import SequenceMatcher
 import hashlib
 import io
+from itertools import chain
 import logging
 import multiprocessing
 import os
@@ -221,7 +222,8 @@ def _under_stamps(engine, image, found):
     for line in _recognize(engine, Image.fromarray(numpy.repeat(light[:, :, None], 3, axis=2).astype('uint8'))):
         near = [group for group in groups if any(same(line, old) for old in group[0])]
         groups = [group for group in groups if not any(group is other for other in near)]
-        groups.append((sum((group[0] for group in near), []), sum((group[1] for group in near), [])+[line]))
+        groups.append((list(chain.from_iterable(group[0] for group in near)),
+                       [*chain.from_iterable(group[1] for group in near), line]))
     result = []
     for sides in groups:
         texts = [''.join(''.join(line[1].split()) for line in sorted(side, key=edges)) for side in sides]
@@ -413,12 +415,12 @@ def _terms(text, options):
 def _clean(text):
     """Undo recognition noise that would hide a value from the rules shared with extracted text."""
     text = re.sub('[ㅣᅵ∣│┃]', '|', text)
-    text = re.sub('[‐‑‒–—―−]', '-', normalize('NFKC', re.sub('(?<=[A-Za-z0-9])[©®](?=[A-Za-z0-9])', '@', text)))
+    text = re.sub('[‐‑‒–—―−]', '-', normalize('NFKC', text))
     text = re.sub('(?<=[A-Za-z])×(?=[A-Za-z])', 'x', text)
     letters = ' '.join(re.sub(r'[^A-Z0-9|]', ' ', text.upper()).split())
     if any(SequenceMatcher(None, word, 'PRIVATE').ratio() >= .75 for word in KEY_LINE.findall(letters)):
         return 'BEGIN PRIVATE KEY'
-    text = re.sub(r'(?<=\d)\s*-\s*(?=\d)', '-', text)
+    text = re.sub(r'(?<=\d)\s{0,4}-\s{0,4}(?=\d)', '-', text)
     text = NUMBER.sub(_digits, text)
     for name, shape in NOISY:
         text = shape.sub(name, text)
@@ -439,7 +441,7 @@ def _key_block(texts):
     """Whether encoded rows stand with a dashed heading that OCR could not read as something harmless."""
     rows = [''.join(normalize('NFKC', text).split()) for text in texts]
     encoded = [row for row in rows if len(row) >= 32 and len(re.findall('[A-Za-z0-9+/=]', row)) >= .95*len(row) and all(re.search(kind, row) for kind in ('[a-z]', '[A-Z]', r'\d'))]
-    heads = [row.upper() for row in rows if re.search('^[-–—]{2}|[-–—]{2}$', row) and len(re.findall('[A-Za-z]', row)) >= 4]
+    heads = [row.upper() for row in rows if re.search(r'(?:^[-–—]{2})|(?:[-–—]{2}$)', row) and len(re.findall('[A-Za-z]', row)) >= 4]
     harmless = lambda head: any(sum(block.size for block in SequenceMatcher(None, word, head, False).get_matching_blocks()) >= .8*len(word) for word in ('PUBLICKEY', 'CERTIFICATE'))
     return len(encoded) >= 2 and not all(map(harmless, heads))
 

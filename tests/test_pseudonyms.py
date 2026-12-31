@@ -24,6 +24,11 @@ def labels(parts, options=REPLACE, resolver=None):
     return [part['text'] for part in guard(parts, options, b'test-only-key', resolver or numbering())['parts']]
 
 
+def issue(storage, project, kind, digest):
+    with storage.guard_pseudonyms(project) as serial:
+        return serial(kind, digest)
+
+
 def store_at(root):
     harness = create_app(root).state.harness
     harness.projects.create('one')
@@ -33,17 +38,16 @@ def store_at(root):
 
 def test_serials_are_stable_per_value_and_separate_by_project_and_kind(tmp_path):
     storage = Storage(tmp_path/'test.sqlite3')
-    issue = storage.guard_pseudonym_serial
-    assert [issue('one', 'phone', b'a'), issue('one', 'phone', b'b'), issue('one', 'phone', b'a')] == [1, 2, 1]
-    assert issue('one', 'name', b'a') == 1 and issue('two', 'phone', b'b') == 1
-    assert Storage(tmp_path/'test.sqlite3').guard_pseudonym_serial('one', 'phone', b'b') == 2
+    assert [issue(storage, 'one', 'phone', digest) for digest in (b'a', b'b', b'a')] == [1, 2, 1]
+    assert issue(storage, 'one', 'name', b'a') == 1 and issue(storage, 'two', 'phone', b'b') == 1
+    assert issue(Storage(tmp_path/'test.sqlite3'), 'one', 'phone', b'b') == 2
 
 
 def test_concurrent_requests_never_share_or_repeat_a_serial(tmp_path):
     storage = Storage(tmp_path/'test.sqlite3')
     digests = [bytes([n % 12]) for n in range(48)]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        serials = list(pool.map(lambda digest: storage.guard_pseudonym_serial('one', 'name', digest), digests))
+        serials = list(pool.map(lambda digest: issue(storage, 'one', 'name', digest), digests))
     assert len({(digest, serial) for digest, serial in zip(digests, serials)}) == 12
     assert sorted(set(serials)) == list(range(1, 13))
 
@@ -57,7 +61,7 @@ def test_v13_database_gains_the_map_and_keeps_its_data(tmp_path):
         db.execute('PRAGMA user_version=13')
     storage = Storage(path)
     assert storage.guard_pseudonym_key('one') == key
-    assert storage.guard_pseudonym_serial('one', 'phone', b'a') == 1
+    assert issue(storage, 'one', 'phone', b'a') == 1
     with storage.connect() as db:
         assert db.execute('PRAGMA user_version').fetchone()[0] == 14
 

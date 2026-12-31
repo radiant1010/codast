@@ -403,7 +403,7 @@ def test_other_key_words_do_not_block(line):
     assert guarded(line)[0] == 'ready'
 
 
-@pytest.mark.parametrize('line', ['tel 010–9876–5432', '900101- 1234567', '주민번호900101 - 1234567', 'O1O-9876-5432', '０１０-9876-5432',
+@pytest.mark.parametrize('line', ['tel 010–9876–5432', '900101- 1234567', '주민번호900101 - 1234567', '신한 110 - 123 - 456789', 'O1O-9876-5432', '０１０-9876-5432',
                                   'user.name@ example.co.kr', 'user.name @example.co.kr', 'User.name@example,co,kr', 'user,name@exemple, co,kr'])
 def test_misread_numbers_and_addresses_are_still_replaced(line):
     text = guarded(line)[1][0]

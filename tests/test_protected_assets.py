@@ -323,13 +323,13 @@ def test_changed_linked_or_missing_files_are_refused(store, report, tmp_path):
     for unknown in ('0'*32, '../../data.sqlite3'):
         with pytest.raises(FileNotFoundError): store.asset('one', report['id'], unknown)
     path.write_bytes(data[:-1]+b'x')
-    with pytest.raises(ValueError, match='변경|손상'): store.asset('one', report['id'], asset['id'])
+    with pytest.raises(ValueError, match='마스킹 이미지 파일이 변경'): store.asset('one', report['id'], asset['id'])
     target = tmp_path/'outside.png'; target.write_bytes(data); path.unlink(); path.hardlink_to(target)
     for operation in (lambda: store.asset('one', report['id'], asset['id']), lambda: store.delete('one', report['id'])):
-        with pytest.raises(PermissionError): operation()
+        with pytest.raises(PermissionError, match='^첨부 파일에 하드 링크'): operation()
     assert target.exists()
     path.unlink()
-    with pytest.raises(FileNotFoundError, match='마스킹 이미지'): store.asset('one', report['id'], asset['id'])
+    with pytest.raises(FileNotFoundError, match='마스킹 이미지 파일을'): store.asset('one', report['id'], asset['id'])
     store.delete('one', report['id'])
     assert store.list('one') == []
 

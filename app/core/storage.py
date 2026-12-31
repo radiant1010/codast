@@ -261,10 +261,6 @@ class Storage:
 
             yield serial
 
-    def guard_pseudonym_serial(self, project, kind, digest):
-        with self.guard_pseudonyms(project) as serial:
-            return serial(kind, digest)
-
     @staticmethod
     def _chat_id(db, project, task):
         if not task:

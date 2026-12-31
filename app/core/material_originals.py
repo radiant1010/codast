@@ -155,6 +155,8 @@ def validate_original(filename, content, checkpoint):
 
 
 class OriginalFiles:
+    label = '원본 첨부 파일'
+
     def __init__(self, db_path):
         self.root = db_path.parent / '.codast-attachments' / os.path.normcase(db_path.name)
         self.lock = RLock()
@@ -167,9 +169,9 @@ class OriginalFiles:
             except FileNotFoundError:
                 continue
             if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-                raise PermissionError('원본 첨부에 링크 또는 재분석 경로를 사용할 수 없습니다.')
+                raise PermissionError('첨부 파일에 링크 또는 재분석 경로를 사용할 수 없습니다.')
             if part == path and stat.S_ISREG(info.st_mode) and info.st_nlink != 1:
-                raise PermissionError('원본 첨부에 하드 링크를 사용할 수 없습니다.')
+                raise PermissionError('첨부 파일에 하드 링크를 사용할 수 없습니다.')
         return path
 
     def path(self, project, report):
@@ -204,17 +206,17 @@ class OriginalFiles:
         try:
             before = path.stat()
             if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BYTES:
-                raise ValueError('원본 첨부 파일이 변경되거나 손상되었습니다.')
+                raise ValueError(f'{self.label}이 변경되거나 손상되었습니다.')
             with path.open('rb') as stream:
                 opened = os.fstat(stream.fileno())
                 data = stream.read(MAX_BYTES + 1)
             self.check_path(path)
             if (before.st_dev, before.st_ino) != (opened.st_dev, opened.st_ino) or opened.st_nlink != 1:
-                raise PermissionError('원본 첨부 파일의 경로가 변경되었습니다.')
+                raise PermissionError(f'{self.label}의 경로가 변경되었습니다.')
         except FileNotFoundError:
-            raise FileNotFoundError('원본 첨부 파일을 찾을 수 없습니다. 다시 첨부하세요.') from None
+            raise FileNotFoundError(f'{self.label}을 찾을 수 없습니다. 다시 첨부하세요.') from None
         if len(data) != report['bytes'] or hashlib.sha256(data).hexdigest() != report['sha256']:
-            raise ValueError('원본 첨부 파일이 변경되거나 손상되었습니다. 다시 첨부하세요.')
+            raise ValueError(f'{self.label}이 변경되거나 손상되었습니다. 다시 첨부하세요.')
         return path, data
 
     def delete(self, project, report):

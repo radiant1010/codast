@@ -89,7 +89,7 @@ class Materials:
             return ORIGINAL_POLICY, report, content, {}
         if mode != 'text':
             raise ValueError('첨부 방식은 original 또는 text여야 합니다.')
-        options = self.options(project)
+        options, suffix = self.options(project), Path(filename).suffix.lower()
         notices = []
         parts, omissions = extract(filename, content, options, notices, checkpoint)
         checkpoint()
@@ -98,14 +98,14 @@ class Materials:
         if report['status'] == 'ready' and not images and not any(part.image is None and part.text.strip() for part in parts):
             raise ValueError('전달할 수 있는 글자나 이미지가 없습니다. '+' '.join(notices))
         try:
-            text = to_markdown(filtered, Path(filename).suffix.lower(), checkpoint) if report['status']=='ready' else ''
+            text = to_markdown(filtered, suffix, checkpoint) if report['status']=='ready' else ''
         except Exception:
             raise ValueError('문서 변환에 실패했습니다. 자료를 저장하거나 전달하지 않았습니다.') from None
         identity = uuid4().hex
         # Filenames may contain personal data; retain only format + generated ID.
-        report.update(id=identity, label='자료 '+identity[:8]+Path(filename).suffix.lower(),
+        report.update(id=identity, label='자료 '+identity[:8]+suffix,
                       created_at=now(), test_data=test_data, omissions=omissions, notices=notices, mode='text')
-        if Path(filename).suffix.lower() in {'.pdf', '.pptx'}:
+        if suffix in {'.pdf', '.pptx'}:
             report['context_structure'] = 'native-pages-v1'
         checkpoint()
         return fingerprint(options), report, text, images
