@@ -3,6 +3,7 @@ import pytest
 from app.core.data_guard import GuardOptions, guard
 from app.core.material_extract import extract
 from app.main import create_app
+from tests.test_image_guard import needs_model
 
 
 def pdf_bytes(streams, font=None, extra_objects=(), font_resources=b'/F1 3 0 R', rotation=0):
@@ -141,28 +142,46 @@ def test_pdf_recovers_inherited_korean_font_without_cid_output():
     assert any('폰트' in item for item in omissions)
 
 
+def test_pdf_limits_name_the_page():
+    page = b'BT /F1 8 Tf 20 750 Td ('+b'A'*16001+b') Tj ET'
+    with pytest.raises(ValueError, match='2페이지'):
+        extract('long.pdf', pdf_bytes([TABLE, page]))
+
+
 def test_pdf_page_limit_has_a_specific_error():
     with pytest.raises(ValueError, match='^PDF는 100페이지 이하'):
         extract('large.pdf', pdf_bytes([b'']*101))
 
 
-def test_font_recovery_rejects_drawings_over_the_layout_limit():
-    with pytest.raises(ValueError, match='PDF 페이지 구조'):
-        extract('drawing.pdf', inherited_korean_font_pdf(b'0 0 m 1 1 l S\n'*10001))
+def test_drawings_over_the_layout_limit_become_a_picture_without_unprotected_text():
+    parts, _ = extract('drawing.pdf', inherited_korean_font_pdf(b'0 0 m 1 1 l S\n'*10001))
+    assert [(part.location, bool(part.image)) for part in parts] == [('P1I1', True)]
 
 
 @pytest.mark.parametrize('field,value', [(b'name', b'Sample Person'), (b'password', b'fixture-pass')])
-def test_dense_pdf_cannot_save_values_without_sensitive_table_fields(tmp_path, monkeypatch, field, value):
+@pytest.mark.parametrize('ocr', [pytest.param(True, marks=needs_model), False])
+def test_dense_pdf_cannot_save_values_without_sensitive_table_fields(tmp_path, monkeypatch, field, value, ocr):
+    from app.core import material_image_guard
+    from tests.test_image_guard import seen
     monkeypatch.setitem(globals(), 'TABLE', TABLE.replace(b'(name)', b'('+field+b')')
                         .replace(b'(Sample Person)', b'('+value+b')'))
     harness = create_app(tmp_path/'ws').state.harness
     harness.projects.create('one')
     source = inherited_korean_font_pdf(b'0 0 m 1 1 l S\n'*10001, table=True)
-    with pytest.raises(ValueError, match='PDF 페이지 구조'):
-        harness.materials.import_file('one', 'dense.pdf', source)
-    assert harness.materials.list('one') == []
-    with harness.storage.connect() as db:
-        assert db.execute('SELECT count(*) FROM material_chunks').fetchone()[0] == 0
+    if ocr:
+        report = harness.materials.import_file('one', 'dense.pdf', source)
+        assert value.decode() not in harness.materials.read('one', report['id'])['content']+json.dumps(report)
+        picture, = report['assets']
+        text = ' '.join(seen(harness.materials.asset('one', report['id'], picture['id'])[1]))
+        assert 'Delivery request' in text and not any(word in text for word in ('Sample', 'Person', 'fixture'))
+    else:
+        monkeypatch.setattr(material_image_guard, 'MODEL', tmp_path/'missing.onnx')
+        with pytest.raises(ValueError, match='OCR 모델'):
+            harness.materials.import_file('one', 'dense.pdf', source)
+        assert harness.materials.list('one') == []
+        with harness.storage.connect() as db:
+            assert db.execute('SELECT count(*) FROM material_chunks').fetchone()[0] == 0
+    assert not any(value in path.read_bytes() for path in tmp_path.rglob('*') if path.is_file())
 
 
 @pytest.mark.parametrize('staged', [False, True])

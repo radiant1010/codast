@@ -312,6 +312,15 @@ summary,label,.hint,.project-location,#connection,#status,.meta{color:var(--term
 .composer-toolbar .attachment-toolbar,.composer-toolbar .workflow-launch{margin:0;padding:0;border:0;gap:0;display:flex;align-items:center}
 .composer-toolbar :is(.attachment-toolbar,.workflow-launch)>.action-icon{width:36px;min-width:36px;height:36px;min-height:36px;border:0;padding:7px;background:transparent}
 .command-entry .attachment-notice{display:block;margin:8px 6px 0;font-size:12px}
+#attachment-notices{margin:8px 6px 0;font-size:12px}
+#attachment-notices p{margin:0 0 4px;overflow-wrap:anywhere}
+.attachment-images{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+:is(#attachment-dialog,#sent-attachment-dialog) .attachment-image{display:grid;gap:6px;width:180px;max-width:100%;height:auto;padding:8px;white-space:normal;overflow-wrap:anywhere}
+.attachment-image img{width:100%;height:auto;max-height:220px;object-fit:contain}
+#masked-image-dialog{width:min(1700px,96vw);max-height:96vh}
+.masked-image-scroll{max-height:calc(96vh - 130px);overflow:auto}
+.masked-image-scroll img{display:block;max-width:none}
+.attachment-report-notices{margin:8px 0;padding-left:20px;font-size:14px;overflow-wrap:anywhere}
 .command-entry>.attachment-chips{margin:0 4px 8px}
 @media(max-width:540px){.model-picker{max-width:calc(100% - 48px)}.model-picker>summary{max-width:100%}.execution-menu{left:-42px}.composer-toolbar>select{max-width:calc(100% - 50px)}}
 #send{background:#0d6efd;color:white;border:1px solid #0d6efd;min-width:40px}
@@ -476,7 +485,20 @@ select,input:not([type=checkbox]):not([type=radio]),.archived-chat-row>span,.rul
 .attachment-title{min-width:0;border:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .attachment-chip .action-icon{flex-shrink:0;border:0}
 #composer.attachment-dragover{outline:2px dashed var(--terminal-accent);outline-offset:-4px;background:#202b3b}
-#attachment-dialog pre{max-height:240px;overflow:auto}
+#attachment-dialog pre,#sensitive-text-dialog pre{max-height:240px;overflow:auto}
+#sensitive-text-dialog{width:min(520px,calc(100vw - 32px));margin:auto}
+#sensitive-text-dialog[open]{display:grid;gap:14px}
+#sensitive-text-dialog>*{margin:0}
+#sensitive-text-dialog h2{font-size:18px}
+#sensitive-text-dialog pre{padding:14px 16px;border:1px solid #515151;border-radius:var(--bs-border-radius);background:#141619;font-family:inherit;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+#sensitive-text-dialog .field-action-row{margin-top:6px;flex-wrap:wrap}
+#sensitive-text-dialog .field-action-row button{flex:1 1 auto}
+#sensitive-text-dialog .btn-primary{border-color:#0d6efd;background:#0d6efd;color:#fff}
+#sensitive-text-dialog .btn-primary:hover{background:#0b5ed7}
+.modal-form>.button-with-icon{align-self:flex-start}
+/* Keep the name of a focused field in view and leave the tabs under the header readable while a message shows. */
+.settings-layout>main{scroll-padding:72px 0 28px}
+body>#status-toast{top:112px}
 
 /* Plain console responses retain indentation without Markdown cards. */
 .answer{border-left:0;padding-left:0}

@@ -152,8 +152,8 @@ class Orchestrator:
                 self.storage.update_run_metadata(run_id, metadata)
 
         try:
-            # Recheck persisted originals after preparation; never recreate deleted files.
-            original_paths = self.materials.original_paths(name, command.material_ids)
+            # Recheck persisted originals and masked pictures after preparation; never recreate deleted files.
+            original_paths = self.materials.original_paths(name, command.material_ids, context.files)
             if command.client != 'mock':
                 adapter.original_paths = original_paths
             audit = scope.get('guard')

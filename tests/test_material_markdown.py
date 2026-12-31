@@ -58,7 +58,7 @@ def test_excel_selection_is_preserved_in_markdown(tmp_path):
     text = store.read('one', result['id'])['content']
     assert '| 선택 | 설명 |' in text
     assert '| A | 배송 요청 |' in text
-    assert '| B |  |' in text
+    assert '| B | [수식: 계산값 미저장] |' in text
     assert all(value not in text for value in ['excluded-cell', 'excluded-hidden', '=1+1'])
 
 
