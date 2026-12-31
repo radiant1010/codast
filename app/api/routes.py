@@ -3,6 +3,7 @@ from fastapi import APIRouter, Request, Query
 from fastapi.responses import StreamingResponse
 import asyncio
 import json
+from app.api.materials import screened
 from app.core.commands import parse_command
 from app.core.plan_view import build_plan
 from app.core.storage import now
@@ -219,7 +220,7 @@ def route(name: str, body: RouteRequest, request: Request):
 @router.post('/projects/{name}/chat')
 async def chat(name: str, body: ChatRequest, request: Request):
     s = service(request)
-    s.projects.select(name)
+    body = screened(name, body, request, 'text')
     if body.chat_id:
         body = body.model_copy(update={'task': s.storage.resolve_chat(name, chat_id=body.chat_id)['task']})
     client, text = parse_command(body.text)
@@ -283,7 +284,7 @@ def plan(name: str, request: Request, chat_id: str = Query(pattern=r'^[a-f0-9]{3
 @router.post('/projects/{name}/runs/{run_id}/reply')
 async def reply_to_question(name: str, run_id: str, body: QuestionReply, request: Request):
     s = service(request)
-    s.projects.select(name)
+    body = screened(name, body, request, 'answer')
     if request.app.state.work_items.for_run(name, run_id):
         return {'run_id': request.app.state.work_items.reply(name, run_id, body.answer, body.request_id)}
     return {'run_id': request.app.state.workflows.reply(name, run_id, body.answer, body.request_id)}
@@ -414,7 +415,7 @@ def messages(name: str, request: Request, chat_id: str | None = Query(None, patt
 @router.post("/projects/{name}/messages", status_code=201)
 def add_message(name: str, body: MessageCreate, request: Request):
     s = service(request)
-    s.projects.select(name)
+    body = screened(name, body, request, 'text')
     return {"id": s.storage.add_message(name, body.text, body.task)}
 
 
@@ -566,7 +567,7 @@ def code_refresh(name: str, request: Request):
 
 @router.post("/projects/{name}/commands", response_model=AgentResult)
 async def command(name: str, body: Command, request: Request):
-    return await service(request).execute(name, body)
+    return await service(request).execute(name, screened(name, body, request, 'text'))
 
 
 @router.put('/projects/{name}/rules')

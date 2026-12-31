@@ -90,6 +90,12 @@ async function request(path,options={},type='json'){
     throw requestError('서버와 연결하지 못했거나 응답이 끊겼습니다. 서버 실행 상태와 네트워크를 확인하고 다시 시도하세요.',path,options,response?.status||0,String(error));
   }
   let data;try{data=JSON.parse(raw);}catch{}
+  if(!response.ok&&data?.sensitive&&window.materialGuard){
+    // The server stored and sent nothing yet. Repeat the same request only with the person's choice.
+    const choice=await window.materialGuard.hold(data.sensitive,data.detail);
+    if(choice)return request(path,{...options,headers:{...options.headers,'X-Sensitive-Text':choice}},type);
+    throw Object.assign(Error(data.detail),{status:response.status});
+  }
   if(!response.ok)throw requestError(apiErrorMessage(data?.detail,path,response.status),path,options,response.status,raw);
   if(response.status===204)return null;
   if(data===null||typeof data!=='object')throw requestError('서버 응답 형식을 확인할 수 없습니다. 화면을 새로고침하고, 계속되면 서버 상태를 확인하세요.',path,options,response.status,raw);
@@ -302,6 +308,8 @@ function actionHint(){window.resizeComposer?.();}
 for(const id of ['action','client','mode'])$(id).onchange=actionHint;
 // Keep the toast's live region open in the top layer; notice() re-raises it above later dialogs.
 $('status-toast').showPopover();
+// A message from before a dialog opened would stay half hidden behind it; one raised inside a dialog lands above it.
+document.addEventListener('beforetoggle',event=>{if(event.newState==='open'&&event.target.matches('dialog')){clearTimeout(noticeTimer);$('status-toast').textContent='';}},true);
 $('text').oninput=actionHint;
 $('text').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('composer').requestSubmit();}};
 actionHint();

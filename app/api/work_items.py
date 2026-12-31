@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request
 
+from app.api.materials import screened
 from app.models.schemas import WorkItemControl, WorkItemCreate, WorkItemRun, WorkItemVerification
 
 router = APIRouter(prefix='/api/projects/{name}/work-items')
@@ -17,7 +18,7 @@ def listing(name: str, request: Request):
 
 @router.post('', status_code=201)
 def create(name: str, body: WorkItemCreate, request: Request):
-    return service(request, name).create(name, body)
+    return service(request, name).create(name, screened(name, body, request, 'title', 'goal', 'done_criteria'))
 
 
 @router.get('/{identity}')
@@ -27,7 +28,7 @@ def read(name: str, identity: str, request: Request):
 
 @router.post('/{identity}/runs')
 async def start(name: str, identity: str, body: WorkItemRun, request: Request):
-    return {'run_id': service(request, name).start(name, identity, body)}
+    return {'run_id': service(request, name).start(name, identity, screened(name, body, request, 'text'))}
 
 
 @router.post('/{identity}/verifications')
