@@ -137,3 +137,20 @@ def test_login_api_requires_explicit_post_and_rejects_other_origins(tmp_path, mo
         assert calls == []
         assert client.post('/api/clients/claude/login').status_code == 200
         assert calls == ['claude']
+
+
+def test_a_login_window_that_ignores_the_stop_is_killed():
+    calls = []
+    class Stubborn:
+        def poll(self): return None
+        def terminate(self): calls.append('terminate')
+        def kill(self): calls.append('kill')
+        def wait(self, timeout):
+            calls.append('wait')
+            if 'kill' not in calls: raise subprocess.TimeoutExpired('login', timeout)
+    ClientLogin._stop(Stubborn())
+    assert calls == ['terminate', 'wait', 'kill', 'wait']
+
+
+def test_only_known_clients_can_log_in():
+    with pytest.raises(ValueError, match='클라이언트'): ClientLogin({}).start('other', '')

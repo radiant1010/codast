@@ -59,3 +59,45 @@ def test_large_transcript_without_project_metadata_still_has_read_limit(tmp_path
         stream.truncate(16 * 1024 * 1024 + 1)
     with pytest.raises(ValueError, match='16 MiB'):
         claude_threads.read_file(path, tmp_path)
+
+
+def transcript(folder, identity, *rows):
+    path = folder/'projects/workspace'/(identity+'.jsonl')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('\n'.join(row if isinstance(row, str) else json.dumps(row) for row in rows), encoding='utf-8')
+    return path
+
+
+IDENTITY = '00000000-0000-4000-8000-000000000001'
+
+
+def test_unreadable_lines_side_work_and_foreign_sessions_are_left_out(tmp_path):
+    from app.core.claude_threads import read_file
+    def said(text, **extra): return {'type': 'user', 'cwd': str(tmp_path), 'message': {'content': [{'type': 'text', 'text': text}, 'raw']}, **extra}
+    path = transcript(tmp_path, IDENTITY, 'not json', '[]', said('곁가지', isSidechain=True), {'type': 'summary'}, said('본문'), said(''))
+    assert [message['text'] for message in read_file(path, tmp_path)['messages']] == ['본문']
+    assert read_file(transcript(tmp_path, IDENTITY, said('본문', sessionId='another')), tmp_path) is None
+    assert read_file(transcript(tmp_path, IDENTITY, {'type': 'user', 'message': {'content': '경로 없음'}}), tmp_path) is None
+
+
+def test_session_store_lookups_are_bounded(tmp_path, monkeypatch):
+    from app.core import claude_threads
+    monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(tmp_path))
+    transcript(tmp_path, 'notes', {}); transcript(tmp_path, IDENTITY, {'type': 'user', 'cwd': str(tmp_path), 'message': {'content': '본문'}})
+    assert [path.stem for path in claude_threads.candidates()] == [IDENTITY]
+    assert 'messages' not in claude_threads.read_thread(tmp_path, IDENTITY, include_turns=False)
+    with pytest.raises(ValueError, match='1000개'): claude_threads.candidates(limit=0)
+    for cursor in ('-1', '1001'):
+        with pytest.raises(ValueError, match='목록 위치'): claude_threads.list_threads(tmp_path, cursor=cursor)
+    with pytest.raises(FileNotFoundError): claude_threads.read_thread(tmp_path/'other', IDENTITY)
+
+
+def test_linked_session_folders_are_not_followed(tmp_path, monkeypatch):
+    from app.core import claude_threads
+    from tests.test_code_view import make_link
+    path = transcript(tmp_path/'real', IDENTITY, {'type': 'user', 'cwd': str(tmp_path), 'message': {'content': '본문'}})
+    (tmp_path/'linked').mkdir(); make_link(tmp_path/'linked/projects', tmp_path/'real/projects')
+    make_link(tmp_path/'real/projects/alias', path.parent)
+    assert claude_threads.read_file(tmp_path/'real/projects/alias'/path.name, tmp_path) is None
+    monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(tmp_path/'linked'))
+    with pytest.raises(PermissionError, match='링크'): claude_threads.candidates()

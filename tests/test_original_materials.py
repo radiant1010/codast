@@ -1,10 +1,14 @@
 import io
 import json
+import os
+import zipfile
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from app.core import material_originals
+from app.core.material_originals import validate_original
 from app.core.materials import Materials
 from app.core.storage import Storage
 from app.core.data_guard import GuardOptions
@@ -152,8 +156,9 @@ def test_office_extension_and_xml_names_do_not_make_a_document(store):
         original(store, stream.getvalue(), filename='fake.docx')
 
 
-@pytest.mark.parametrize('oversize_predictor', [False, True])
-def test_original_pdf_validation_and_decompression_limit(store, oversize_predictor):
+# One byte over the limit decodes completely, and would leave the next stream without any limit.
+@pytest.mark.parametrize('oversize_predictor,one_over', [(False, False), (True, False), (False, True)])
+def test_original_pdf_validation_and_decompression_limit(store, oversize_predictor, one_over):
     import zlib
     from tests.test_pdf_materials import pdf_bytes, TABLE
     from app.core.material_originals import PDF_STRUCTURE_BYTES
@@ -169,7 +174,7 @@ def test_original_pdf_validation_and_decompression_limit(store, oversize_predict
     def entry(tag, offset, generation):
         return bytes([tag]) + offset.to_bytes(4,'big') + generation.to_bytes(2,'big')
     xref = entry(0,0,65535) + b''.join(entry(1,offset,0) for offset in offsets[1:])
-    data = zlib.compress(b'\x00'+xref if oversize_predictor else xref + b'\x00' * (PDF_STRUCTURE_BYTES + 1))
+    data = zlib.compress(b'\x00'+xref if oversize_predictor else xref + b'\x00' * (PDF_STRUCTURE_BYTES + 1 - len(xref)*one_over))
     params = b' /DecodeParms << /Predictor 12 /Columns 65537 >>' if oversize_predictor else b''
     payload += (b'3 0 obj\n<< /Type /XRef /Size 4 /Root 1 0 R /W [1 4 2] /Length '
                 + str(len(data)).encode() + b' /Filter /FlateDecode' + params + b' >>\nstream\n' + data
@@ -261,3 +266,65 @@ def test_reparse_path_is_rejected_before_read_or_delete(store, monkeypatch):
         with pytest.raises(PermissionError):
             operation('one',report['id'])
     assert path.exists()
+
+
+# Files that only look like a document, and stored files changed behind the app ----
+
+def package(kind='word/document.xml', root='{http://schemas.openxmlformats.org/wordprocessingml/2006/main}document', extra=()):
+    types = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
+    space, name = root[1:].split('}')
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for path, body in [('[Content_Types].xml', types), (kind, f'<{name} xmlns="{space}"/>'), *extra]: archive.writestr(path, body)
+    return stream.getvalue()
+
+
+def test_a_minimal_package_is_accepted_and_utf16_parts_are_read():
+    assert validate_original('a.docx', package(extra=[('word/a.xml', '<a/>'.encode('utf-16')), ('media/a.png', b'\x89PNG')]), lambda: None) == '.docx'
+
+
+@pytest.mark.parametrize('extra', [
+    [('../outside.xml', '<a/>')], [('/absolute.xml', '<a/>')], [('word/a.xml', '<!DOCTYPE a><a/>')], [('word/a.xml', '<!ENTITY x "y"><a/>')],
+    [('word/a.xml', b'<a>\x00</a>')], [('word/a.xml', '<a>')], [(f'word/{n}.txt', '') for n in range(3001)], [('word/big.txt', b'0'*(33 << 20))]])
+def test_unsafe_or_oversized_packages_are_refused(extra):
+    with pytest.raises(ValueError, match='형식이 올바르지'): validate_original('a.docx', package(extra=extra), lambda: None)
+
+
+def test_a_package_must_be_what_its_name_says():
+    with pytest.raises(ValueError, match='형식이 올바르지'): validate_original('a.pptx', package(), lambda: None)
+    with pytest.raises(ValueError, match='형식이 올바르지'): validate_original('a.docx', package(root='{http://example.test}document'), lambda: None)
+
+
+@pytest.mark.parametrize('name,data,message', [
+    ('folder/a.txt', b'x', '경로를'), ('a.txt:stream', b'x', '경로를'), ('', b'x', '경로를'), ('a.exe', b'x', '지원 형식'),
+    ('a.txt', b'', '8 MiB'), ('a.txt', b'a\x00b', '형식이'), ('a.txt', b'\xff\xfe\xfa', '형식이')])
+def test_names_sizes_and_text_encoding_are_checked_first(name, data, message):
+    with pytest.raises(ValueError, match=message): validate_original(name, data, lambda: None)
+
+
+def test_waiting_for_another_pdf_check_is_bounded(monkeypatch):
+    from threading import BoundedSemaphore
+    from app.core import material_pdf
+    slots = BoundedSemaphore(1); slots.acquire()
+    monkeypatch.setattr(material_pdf, 'PDF_SLOTS', slots); monkeypatch.setattr(material_pdf, 'PDF_TIMEOUT', .1)
+    waits = []
+    with pytest.raises(ValueError, match='대기 시간'): material_originals.validate_pdf(b'%PDF-', lambda: waits.append(1))
+    assert waits
+
+
+@pytest.mark.parametrize('change,error', [('longer', ValueError), ('edited', ValueError), ('linked', PermissionError)])
+def test_a_stored_original_changed_outside_the_app_is_not_delivered(store, tmp_path, change, error):
+    report = original(store)
+    path, data = store.original('one', report['id'])
+    if change == 'longer': path.write_bytes(b'x'*(material_originals.MAX_BYTES+1))
+    if change == 'edited': path.write_bytes(data[::-1])
+    if change == 'linked': os.link(path, tmp_path/'second-name')
+    with pytest.raises(error): store.original('one', report['id'])
+
+
+def test_a_failed_write_leaves_no_partial_file(store, monkeypatch):
+    def full(descriptor): raise OSError('disk full')
+    monkeypatch.setattr(material_originals.os, 'fsync', full)
+    with pytest.raises(OSError): original(store)
+    monkeypatch.undo()
+    assert store.list('one') == [] and not list(store.storage.path.parent.rglob('*.txt'))

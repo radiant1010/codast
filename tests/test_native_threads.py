@@ -142,3 +142,46 @@ def test_active_writer_conflict_is_actionable_and_never_retried(tmp_path, monkey
     with TestClient(create_app(tmp_path/'ws')) as c:
         assert c.post('/api/projects/one/chat',json=body).json()['run_id']==run_id
         assert len(calls)==1
+
+
+def test_codex_answers_are_checked_and_failures_stay_private(monkeypatch):
+    replies = {}
+    def query(path, calls, **options):
+        replies['options'] = options
+        if isinstance(replies['answer'], Exception): raise replies['answer']
+        return [replies['answer']]
+    monkeypatch.setattr(native_threads, 'executable', lambda *args: 'codex.exe')
+    monkeypatch.setattr(native_threads, 'query_readonly', query)
+    replies['answer'] = {'result': {'ok': True}}
+    assert native_threads.request('', 'thread/read', {}, 50) == {'ok': True} and replies['options'] == {'max_response_bytes': 50}
+    replies['answer'] = {'error': {'message': 'private'}}
+    with pytest.raises(ValueError, match='읽지 못했습니다') as error: native_threads.request('', 'thread/read', {})
+    assert 'private' not in str(error.value)
+    replies['answer'] = OSError('private')
+    with pytest.raises(ValueError, match='설치와 로그인') as error: native_threads.request('', 'thread/read', {})
+    assert 'private' not in str(error.value)
+    replies['answer'] = native_threads.ResponseLimitError('한도')
+    with pytest.raises(native_threads.ResponseLimitError): native_threads.request('', 'thread/read', {})
+
+
+def test_thread_list_hides_the_harness_prompt_and_other_folders(tmp_path, monkeypatch):
+    from app.core.transcript import PREFIX
+    prompt = PREFIX+'내부 지침'
+    rows = [{'id': '1', 'name': None, 'preview': prompt, 'cwd': str(tmp_path)}, {'id': '2', 'name': '이름', 'cwd': str(tmp_path/'other')}, {'id': '3'}]
+    monkeypatch.setattr(native_threads, 'request', lambda *args: {'data': rows, 'nextCursor': 'next'})
+    listed = native_threads.list_threads(tmp_path)
+    assert [row['id'] for row in listed['threads']] == ['1'] and listed['next_cursor'] == 'next'
+    assert '내부 지침' not in str(listed) and listed['threads'][0]['preview']
+
+
+@pytest.mark.parametrize('route', ['native-threads/codex', 'codex-threads'])
+def test_attaching_needs_a_chat_name(tmp_path, monkeypatch, route):
+    identity = '00000000-0000-4000-8000-000000000001'
+    with TestClient(create_app(tmp_path/'ws')) as client:
+        client.post('/api/projects', json={'name': 'sample'})
+        root = client.app.state.harness.projects.select('sample')
+        monkeypatch.setattr(native_threads, 'request', lambda *args: {'thread': {'id': identity, 'cwd': str(root)}})
+        assert client.get(f'/api/projects/sample/codex-threads/{identity}').status_code == 200
+        assert client.post(f'/api/projects/sample/{route}/{identity}/attach', json={'task': ' '}).status_code == 422
+        assert client.post(f'/api/projects/sample/{route}/{identity}/attach', json={'task': '불러온 대화'}).json()['task'] == '불러온 대화'
+        assert client.app.state.harness.storage.session('sample', '불러온 대화', 'codex', str(root), 'read-only') == identity

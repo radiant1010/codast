@@ -36,8 +36,8 @@ relative_files = true
 data_file = ".local/sonar/.coverage"
 
 [tool.coverage.report]
-# Windows baseline: 87.00% across application statements and branches.
-fail_under = 87.0
+# Windows, application statements and branches: 96.5% measured on 2026-12-31, also without the Korean OCR model (CI).
+fail_under = 95.0
 precision = 2
 
 [tool.coverage.xml]

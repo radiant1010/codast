@@ -126,3 +126,18 @@ def test_failure_is_cached_and_api_is_read_only(tmp_path, monkeypatch):
         assert 'private' not in json.dumps(first)
         assert client.get('/api/session-overview').json()['running'] == []
     assert len(calls) == 1
+
+
+def test_malformed_limit_windows_are_left_out():
+    limits = {'result': {'rateLimitsByLimitId': {'codex': 'text', 'other': {'limitName': '주간', 'primary': {'usedPercent': 5}, 'secondary': 'text'}}}}
+    result = normalize({'error': {}}, limits)
+    assert [(row['bucket'], row['window'], row['usedPercent']) for row in result['limits']] == [('other', 'primary', 5)]
+    assert result['models_state'] == 'unavailable' and result['limits_state'] == 'available'
+
+
+def test_failures_are_states_not_errors(monkeypatch):
+    def failing(error):
+        def query(path): raise error
+        return CodexStatus(query=query).read()['state']
+    monkeypatch.setattr('app.llm.codex_status.executable', lambda client, path: path)
+    assert failing(OSError('private')) == failing(TimeoutError()) == 'error' and failing(FileNotFoundError()) == 'not_installed'

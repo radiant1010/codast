@@ -382,3 +382,66 @@ def test_missing_dispatch_record_requires_explicit_cleanup_without_get_writes(fl
     assert response.json()['steps'][0]['attempts'][0]['storage_status']=='saved'
     assert response.json()['status']=='failed' and not seen
     assert not app.state.harness.storage.runs('sample',100,0)
+
+
+def test_repeated_creation_must_match_and_limits_are_kept(flow, monkeypatch):
+    client, app, url, cid, s, seen, config = flow
+    base = url.rsplit('/', 1)[0]
+    assert client.post(base, json={**config, 'title': '다른 제목'}).status_code == 409
+    material = {'id': 'a'*32, 'role': '참고'}
+    assert client.post(base, json={**config, 'request_id': uuid4().hex, 'materials': [material]*2}).status_code in (400, 422)
+    with app.state.document_vault.opened('sample', cid) as (root, catalog):
+        first = next(iter(catalog['workflows'].values()))
+        catalog['workflows'] = {'CDS-WF-'+uuid4().hex: first for _ in range(100)}
+        (root/'catalog.json').write_text(json.dumps(catalog), encoding='utf-8')
+    full = client.post(base, json={**config, 'request_id': uuid4().hex})
+    assert full.status_code == 400 and '100개' in full.text
+    assert client.get(base+'/CDS-WF-'+'0'*32, params={'connection_id': cid}).status_code == 404
+
+
+def test_only_the_current_finished_run_can_be_captured_again(flow):
+    client, app, url, cid, s, seen, _ = flow
+    again = lambda state, run: app.state.workflows.recapture('sample', cid, s['id'], state['revision'], run)
+    with pytest.raises(ValueError, match='현재 실행'): again(s, '0'*64)
+    with pytest.raises(FileExistsError, match='변경'): again({'revision': 99}, '0'*64)
+    change(flow, s, 'run', instruction='분석')
+    done = wait(flow)
+    run = done['steps'][0]['attempts'][-1]['run_id']
+    with app.state.harness.storage.connect() as db: db.execute("UPDATE runs SET status='running' WHERE id=?", (run,))
+    with pytest.raises(FileExistsError, match='끝나지'): again(done, run)
+
+
+def test_steps_refuse_stale_unapproved_and_endless_runs(flow):
+    client, app, url, cid, s, seen, _ = flow
+    assert change(flow, {'revision': 99}, 'run', instruction='분석').status_code == 409
+    def put(**values):
+        with app.state.document_vault.opened('sample', cid) as (root, catalog):
+            state = app.state.workflows.load(root, catalog, s['id'])
+            state.update(values); app.state.workflows.save(root, catalog, state)
+            return state
+    skipped = change(flow, put(current=1), 'run', instruction='분석')
+    assert skipped.status_code == 409 and '승인' in skipped.text
+    steps = put(current=0)['steps']
+    steps[0]['attempts'] = [{'run_id': str(n), 'version': n+1, 'status': 'failed'} for n in range(20)]
+    endless = change(flow, put(steps=steps), 'run', instruction='분석')
+    assert endless.status_code == 400 and '20회' in endless.text and not seen
+
+
+def test_questions_of_a_workflow_are_answered_in_the_workflow(flow):
+    client, app, url, cid, s, seen, _ = flow
+    from app.models.schemas import Command
+    storage, workflows = app.state.harness.storage, app.state.workflows
+    def run(task, text, **metadata):
+        identity = storage.start_run('sample', Command(text=text, task=task), 'mock')
+        storage.finish_run(identity, 'completed', output='?', metadata={'question': {'text': '?'}, **metadata})
+        return identity
+    with pytest.raises(FileExistsError, match='워크플로 화면'): workflows.reply('sample', run('작업', '질문', workflow_id=s['id']), '답', uuid4().hex)
+    legacy = run(s['id']+' / 1', '워크플로: '+s['id']+'\n단계: 1. 연결')
+    with pytest.raises(FileExistsError, match='원래 문서함'): workflows.reply('sample', legacy, '답', uuid4().hex)
+    with app.state.document_vault.opened('sample', cid) as (root, catalog):
+        state = workflows.load(root, catalog, s['id'])
+        state['steps'][0]['attempts'] = [{'run_id': legacy, 'version': 1, 'status': 'question'}]
+        workflows.save(root, catalog, state)
+    with pytest.raises(FileExistsError, match='해당 작업의 질문'): workflows.reply('sample', legacy, '답', uuid4().hex)
+    app.state.document_vault.binding_path('sample').unlink()
+    with pytest.raises(FileExistsError, match='연결을 확인'): workflows.reply('sample', legacy, '답', uuid4().hex)
