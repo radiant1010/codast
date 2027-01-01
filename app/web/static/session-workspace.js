@@ -228,7 +228,14 @@ if(typeof document!=='undefined')(()=>{
     historyPanel.append(el('h2','실행 기록'));
     const records=messageChat===row.chat.id?messageRows.filter(message=>message.run_id):[];
     if(!records.length)historyPanel.append(el('p','아직 실행 기록이 없습니다. 대화에서 작업을 지시하면 이곳에서 결과를 확인할 수 있습니다.','hint'));
-    for(const record of records){const item=el('section',undefined,'session-run-record');item.append(el('h3',aiName(record.adapter)+', '+(statusNames[record.status]||record.status)),el('p',new Date(record.created_at).toLocaleString(),'hint'),el('p',record.text),consoleOutput(record.output||record.error||'실행 결과를 기다리고 있습니다.'));historyPanel.append(item);}
+    for(const record of records){
+      const item=el('section',undefined,'session-run-record'),recHead=el('div',undefined,'run-record-head');
+      const aiTag=badge(aiName(record.adapter),'ai');aiTag.dataset.client=record.adapter||'';
+      const stTone=record.status==='completed'?'done':record.status==='failed'?'blocked':record.status==='running'?'running':'paused';
+      recHead.append(aiTag,badge(statusNames[record.status]||record.status,stTone),el('span',new Date(record.created_at).toLocaleString(),'hint'));
+      item.append(recHead,el('p',record.text,'run-record-prompt'),consoleOutput(record.output||record.error||'실행 결과를 기다리고 있습니다.'));
+      historyPanel.append(item);
+    }
   }
   function renderInfo(row){
     const signature=JSON.stringify([row,loadedProject,goalsError]);if(infoSignature===signature)return;infoSignature=signature;infoPanel.replaceChildren();if(!row)return;
