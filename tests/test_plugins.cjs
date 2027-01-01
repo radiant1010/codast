@@ -62,3 +62,21 @@ test('unsupported actions are disabled and cancelling removal sends no mutation'
   await ui.all().find(n=>n.tag==='button'&&n.textContent==='제거').fire('click');
   assert.ok(!calls.includes('POST'));
 });
+
+test('antigravity tab loads installed plugins and supports three-tab keyboard navigation',async()=>{
+  const seen=[];
+  const ui=screen(async path=>{
+    seen.push(path);
+    if(path.endsWith('antigravity'))return {plugins:[{...sample('stitch',true),marketplace:'antigravity-marketplace',actions:{enable:false,disable:false,update:false,remove:false},reason:'Antigravity 앱에서 관리하세요.'}]};
+    return {plugins:[sample('first@catalog')]};
+  });
+  await ui.open();
+  assert.ok(ui.nodes['plugin-tab-antigravity'],'antigravity tab exists');
+  await ui.nodes['plugin-tab-antigravity'].fire('click');await tick();
+  assert.ok(seen.some(p=>p.endsWith('/plugins/antigravity')));
+  assert.equal(ui.nodes['plugin-tab-antigravity'].attributes['aria-selected'],'true');
+  assert.equal(ui.nodes['plugin-pane-antigravity'].hidden,false);
+  assert.ok(ui.all(ui.nodes['plugin-pane-antigravity']).some(n=>n.textContent==='stitch'));
+  await ui.nodes['plugin-tab-antigravity'].fire('keydown',{key:'ArrowRight',preventDefault(){}});await tick();
+  assert.equal(ui.nodes['plugin-tab-codex'].attributes['aria-selected'],'true');
+});

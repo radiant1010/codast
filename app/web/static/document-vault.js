@@ -155,7 +155,7 @@
     binding=result.binding;path.value=binding.base_path||binding.path;mode.value='connect';await loadList();
   });};
   async function enter(){
-    if(location.hash!=='#settings/documents')return;
+    if(!['#documents','#settings/documents'].includes(location.hash))return;
     const selected=$('project').value;
     if(connectedOnce&&selected===project)return;
     project=selected;generation++;binding=null;doc=null;list.replaceChildren();issues.replaceChildren();setDisabled(true);

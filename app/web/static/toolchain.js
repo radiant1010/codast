@@ -17,7 +17,10 @@
   const install=button('누락된 기본 도구 설치',()=>load(true));install.id='tool-install';
   const refresh=button('상태 새로고침',()=>load());refresh.id='tool-refresh';
   const connections=button('에이전트 연결',()=>window.openConnections());
-  const toolbar=el('div',undefined,'tool-toolbar');toolbar.append(install,refresh,connections);
+  const pluginsLink=button('설치된 전체 플러그인 관리',()=>window.settingsPage.open('plugins'));
+  const hubBar=el('div',undefined,'hub-nav-bar');
+  hubBar.append(el('span','기본 도구','hub-nav-pill is-active'),pluginsLink,connections);
+  const toolbar=el('div',undefined,'tool-toolbar');toolbar.append(install,refresh);
   const filters=el('div',undefined,'tool-toolbar');filters.append(search,filter);
   function applyFilter(){
     let count=0;const query=search.value.trim().toLowerCase();
@@ -40,7 +43,10 @@
     accounts.replaceChildren();list.replaceChildren();rows=[];
     for(const [client,value] of Object.entries(data.clients)){
       const label=value.state!=='installed'?'CLI 연결 필요':value.auth==='ready'?'CLI 인증 확인':value.auth==='check_required'?'로그인 필요':'CLI 인증 미확인';
-      accounts.append(el('span',names[client]+': '+label,'tool-account'));
+      const accountCard=el('div',undefined,'tool-account');
+      accountCard.setAttribute('data-auth',value.state!=='installed'?'missing':value.auth||'unknown');
+      accountCard.append(el('strong',names[client]+' CLI'),el('span',names[client]+': '+label,'tool-account-state'));
+      accounts.append(accountCard);
     }
     let ready=0,total=0;
     for(const item of data.tools){
@@ -51,15 +57,21 @@
       for(const [client,value] of Object.entries(item.clients)){
         if(item.default){total++;if(prepared(value.state))ready++;}
         const row=el('div',undefined,'tool-client'),detail=el('div');
-        detail.append(el('strong',names[client]),el('span',labels[value.state]||'확인 필요','tool-state'));
+        const stateBadge=el('span',labels[value.state]||'확인 필요','tool-state');
+        stateBadge.setAttribute('data-state',value.state||'unknown');
+        detail.append(el('strong',names[client]),stateBadge);
         if(value.versions?.length)detail.append(el('span','버전 '+[...new Set(value.versions)].join(', '),'tool-version'));
-        if(value.connection==='not_verified')detail.append(el('span',item.kind==='mcp'?'실제 MCP 연결 미검증':'서비스 인증 미확인','tool-version'));
+        if(value.connection==='not_verified')detail.append(el('span',item.kind==='mcp'?'실제 MCP 연결 미검증':'서비스 인증 미확인','tool-version tool-warn'));
         const guide=button('연결 안내',()=>showHelp(item,client,guide));guide.id='tool-guide-'+item.id+'-'+client;guide.setAttribute('aria-label',item.name+' '+names[client]+' 연결 안내');
         row.append(detail,guide);clients.append(row);
       }
       card.append(clients);list.append(card);rows.push({item,card});
     }
     summary.textContent='기본 도구 준비 '+ready+' / '+total+'개, 양쪽 CLI 기준';
+    const readyCard=el('div',undefined,'tool-account');
+    readyCard.setAttribute('data-auth',ready===total&&total>0?'ready':'check_required');
+    readyCard.append(el('strong','기본 도구 준비'),el('span',ready+' / '+total+'개, 양쪽 CLI 기준','tool-account-state'));
+    accounts.append(readyCard);
     errors.replaceChildren(...(data.errors||[]).map(e=>el('p',(names[e.client]||'공통')+' / '+e.tool+': '+e.message)));
     applyFilter();
   }
@@ -74,10 +86,9 @@
     finally{busy=false;panel.setAttribute('aria-busy','false');install.disabled=refresh.disabled=false;}
   }
   search.oninput=filter.onchange=applyFilter;
-  panel.append(el('p','공통 개발 도구를 Codex와 Claude CLI에 준비하며, 이미 설치한 버전과 비활성 상태는 유지합니다. 새 플러그인은 이 컴퓨터의 사용자 범위에 설치됩니다.','hint'),
+  panel.append(hubBar,el('p','공통 개발 도구를 Codex와 Claude CLI에 준비하며, 이미 설치한 버전과 비활성 상태는 유지합니다. 새 플러그인은 이 컴퓨터의 사용자 범위에 설치됩니다.','hint'),
     accounts,toolbar,status,summary,errors,filters,help,list,empty,
-    el('p','선택 도구는 필요에 따라 개별적으로 연결하며, 서비스 로그인과 실제 실행 여부는 설치 상태와 별도로 확인합니다. 프로젝트별로 적용된 플러그인은 플러그인 화면에 표시됩니다.','hint'),
-    button('설치된 전체 플러그인 관리',()=>window.settingsPage.open('plugins')));
+    el('p','선택 도구는 필요에 따라 개별적으로 연결하며, 서비스 로그인과 실제 실행 여부는 설치 상태와 별도로 확인합니다. 프로젝트별로 적용된 플러그인은 플러그인 화면에 표시됩니다.','hint'));
   panel.addEventListener('settings-open',()=>load());
   window.settingsPage.register('tools','기본 도구',panel);
 })();

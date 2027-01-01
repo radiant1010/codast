@@ -79,13 +79,13 @@
     else{sidebar.removeAttribute('popover');navToggle.removeAttribute('popovertarget');}
     navLabel(!compact.matches&&!sidebar.hidden);
   }
-  navToggle.onclick=()=>{if(!compact.matches&&!sidebar.hidden){desktopToggle();navLabel(!$('workspace').classList.contains('collapsed'));}};
+  navToggle.onclick=()=>{if(!compact.matches){desktopToggle();navLabel(!$('workspace').classList.contains('collapsed'));}};
   sidebar.addEventListener('toggle',()=>{if(compact.matches)navLabel(sidebar.matches(':popover-open'));});
   sidebar.addEventListener('click',event=>{
-    if(sidebar.matches(':popover-open')&&event.target.closest('.task,.new-chat,#open-settings,.brand a,#rename-project,#add-workspace,#import-sessions,#open-session-search')){closeSidebar();navToggle.focus();}
+    if(sidebar.matches(':popover-open')&&event.target.closest('.task,.new-chat,#open-settings,.brand a,#rename-project,#add-workspace,#import-sessions,#open-session-search,.codast-rail-nav a,.codast-rail-nav button')){closeSidebar();navToggle.focus();}
   },true);
   compact.addEventListener('change',resizeSidebar);resizeSidebar();
-  window.setChatNavigation=visible=>{closeSidebar();sidebar.hidden=!visible;$('workspace').classList.remove('collapsed');navToggle.disabled=!visible;navLabel(visible&&!compact.matches);};
+  window.setChatNavigation=()=>{closeSidebar();sidebar.hidden=false;navToggle.disabled=false;navLabel(!compact.matches&&!$('workspace').classList.contains('collapsed'));};
 
   const importDialog=el('dialog',undefined,'session-drawer');
   const importHead=el('div',undefined,'account-dialog-header'),importClose=button('',async()=>importDialog.close());

@@ -294,3 +294,65 @@ def test_update_without_a_newer_version_says_the_version_was_checked(plugins, mo
     item = client.get(BASE).json()['plugins'][0]
     response = client.post(BASE, json={'id': item['id'], 'scope': 'user', 'revision': item['revision'], 'action': 'update'})
     assert response.json()['message'].startswith('현재 버전을 확인했습니다.')
+
+
+def test_antigravity_plugins_read_local_inventory_and_block_mutations(tmp_path, monkeypatch):
+    home = tmp_path / 'home'
+    user_plugin = home / '.gemini' / 'config' / 'plugins' / 'stitch'
+    (user_plugin / 'skills' / 'explore-designs').mkdir(parents=True)
+    (user_plugin / 'skills' / 'explore-designs' / 'SKILL.md').write_text('design skill')
+    (user_plugin / 'plugin.json').write_text(json.dumps({
+        'name': 'stitch', 'displayName': 'Stitch', 'version': '2.1.0',
+        'description': 'Design canvas plugin', 'category': 'Design',
+    }), encoding='utf-8')
+    (user_plugin / 'mcp_config.json').write_text(json.dumps({
+        'mcpServers': {'StitchMCP': {'command': 'stitch', 'env': {'API_KEY': 'secret-value'}}},
+    }), encoding='utf-8')
+    (user_plugin / 'hooks.json').write_text(json.dumps({'hooks': {'PreToolUse': []}}), encoding='utf-8')
+    (home / '.gemini' / 'config' / 'plugins' / 'not-a-dir.txt').write_text('ignore')
+    (home / '.gemini' / 'config' / 'config.json').write_text(json.dumps({
+        'plugins': {'stitch': {'enabled': True, 'installedFrom': 'antigravity-marketplace'}},
+    }), encoding='utf-8')
+
+    monkeypatch.setattr('pathlib.Path.home', classmethod(lambda cls: home))
+    app = create_app(tmp_path / 'workspaces')
+    with TestClient(app) as client:
+        client.post('/api/projects', json={'name': 'demo'})
+        project_root = app.state.harness.projects.select('demo')
+        local_plugin = project_root / '.gemini' / 'plugins' / 'local-helper'
+        local_plugin.mkdir(parents=True)
+        (local_plugin / 'plugin.json').write_text(json.dumps({'name': 'local-helper', 'category': 'Local'}), encoding='utf-8')
+
+        response = client.get('/api/projects/demo/plugins/antigravity')
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload['client'] == 'antigravity'
+        assert 'secret-value' not in response.text
+        by_id = {item['id']: item for item in payload['plugins']}
+        assert set(by_id) == {'stitch', 'local-helper'}
+        stitch = by_id['stitch']
+        assert stitch['name'] == 'Stitch' and stitch['version'] == '2.1.0'
+        assert stitch['enabled'] is True and stitch['marketplace'] == 'antigravity-marketplace'
+        assert stitch['components']['skills'] == ['explore-designs']
+        assert stitch['components']['mcp'] == ['StitchMCP']
+        assert stitch['components']['hooks'] == ['PreToolUse']
+        assert not any(stitch['actions'].values())
+        assert by_id['local-helper']['scope'] == 'project' and by_id['local-helper']['marketplace'] == 'Local'
+
+        change = client.post('/api/projects/demo/plugins/antigravity', json={
+            'id': 'stitch', 'scope': 'user', 'revision': stitch['revision'], 'action': 'disable',
+        })
+        assert change.status_code == 403 and 'Antigravity' in change.text
+
+
+def test_antigravity_plugins_handle_missing_or_corrupt_config(tmp_path, monkeypatch):
+    home = tmp_path / 'empty-home'
+    (home / '.gemini' / 'config').mkdir(parents=True)
+    (home / '.gemini' / 'config' / 'config.json').write_text('{broken', encoding='utf-8')
+    monkeypatch.setattr('pathlib.Path.home', classmethod(lambda cls: home))
+    app = create_app(tmp_path / 'workspaces')
+    with TestClient(app) as client:
+        client.post('/api/projects', json={'name': 'demo'})
+        response = client.get('/api/projects/demo/plugins/antigravity')
+        assert response.status_code == 200
+        assert response.json()['plugins'] == []

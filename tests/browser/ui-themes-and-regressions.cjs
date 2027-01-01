@@ -5,7 +5,11 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({
+    headless: true,
+    channel: 'msedge',
+    args: ['--unsafely-treat-insecure-origin-as-secure=http://harness.test'],
+  });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   const external = [];
@@ -26,6 +30,9 @@ const { chromium } = require('playwright');
     mode: i % 2 === 0 ? 'text' : 'original',
     status: 'ready',
     level: 'strong',
+    bytes: 1024,
+    findings: [],
+    ocr_findings: [],
   }));
   const messages = Array.from({ length: 10 }, (_, i) => ({
     id: i + 1,
@@ -90,8 +97,39 @@ const { chromium } = require('playwright');
       '/api/projects/harness/guard': { level: 'strong', privacy_mode: 'replace', fields: [] },
       '/api/projects/harness/work-items': { items: [] },
       '/api/projects/harness/plan': { items: [] },
-      '/api/projects/harness/environment': { git: { state: 'available', branch: 'feat/ui-redesign-4themes' }, docker: { state: 'not_installed' }, ports: { values: [] } },
-      '/api/projects/harness/document-vault': { binding: null, suggested_base_path: 'C:/DEV/workspace/harness-docs' },
+      '/api/projects/harness/environment': { git: { state: 'available', branch: 'feat/ui-structural-overhaul' }, docker: { state: 'not_installed' }, ports: { values: [] } },
+      '/api/projects/harness/document-vault': { binding: { connection_id: 'fixture-vault', path: 'C:/DEV/workspace/harness-docs' }, suggested_base_path: 'C:/DEV/workspace/harness-docs' },
+      '/api/projects/harness/document-vault/documents': {
+        documents: [
+          { id: 'DOC-001', title: '결제 API 리팩토링 요구사항 명세', approved: 1, pending: null, has_draft: false },
+          { id: 'DOC-002', title: 'SSO 세션 경계 검증 테스트 케이스', approved: 1, pending: 2, has_draft: true },
+        ],
+        issues: [],
+      },
+      '/api/projects/harness/workflows': [
+        { id: 'CDS-WF-001', title: '결제 API 리팩토링 파이프라인', status: 'review', kind: 'sequential' },
+        { id: 'CDS-WF-002', title: '인증 모듈 병렬 설계와 테스트', status: 'running', kind: 'parallel' },
+      ],
+      '/api/projects/harness/workflows/CDS-WF-001': {
+        id: 'CDS-WF-001',
+        title: '결제 API 리팩토링 파이프라인',
+        status: 'review',
+        kind: 'sequential',
+        revision: 2,
+        current: 1,
+        materials: [
+          { id: 'mat-1', role: '요구사항', label: 'payment-refactor-spec.md', mode: 'text' },
+          { id: 'mat-2', role: '화면', label: 'checkout-flow-v2.png', mode: 'original' },
+        ],
+        steps: [
+          { title: '화면과 요구사항 연결', client: 'codex', mode: 'read-only', model: 'gpt-5.3-codex', instruction: '화면과 요구사항을 매핑하라.', approved: 1, attempts: [{ version: 1, client: 'codex', mode: 'read-only', status: 'approved', storage_status: 'saved', run_id: 'wf-run-1', output: 'REQ-001 매핑 완료', metadata: { elapsed_seconds: 12, execution_model: 'gpt-5.3-codex' } }] },
+          { title: '테스트 케이스 도출', client: 'claude', mode: 'read-only', model: 'claude-sonnet-4-6', instruction: '정상, 오류, 경계 조건의 테스트 케이스를 표로 도출하라.', approved: null, attempts: [{ version: 1, client: 'claude', mode: 'read-only', status: 'review', storage_status: 'saved', run_id: 'wf-run-2', output: '| 케이스 ID | 검증 시나리오 | 기대 결과 |\n|---|---|---|\n| TC-001 | 중복 멱등성 키 재요청 | 동일 transactionId 반환 |\n| TC-002 | 최소 결제 금액 0원 입력 | 400 Bad Request |', metadata: { elapsed_seconds: 42, execution_model: 'claude-sonnet-4-6' } }] },
+          { title: '병렬 설계 및 테스트', client: 'codex', mode: 'workspace-write', model: null, instruction: '설계와 테스트를 진행하라.', approved: null, attempts: [] },
+        ],
+      },
+      '/api/projects/harness/code/tree': { path: '', entries: [{ name: 'app', kind: 'directory', path: 'app' }, { name: 'README.md', kind: 'file', path: 'README.md' }] },
+      '/api/projects/harness/ide': { ide: 'vscode' },
+      '/api/ides': { ides: [{ ide: 'vscode', label: 'VS Code', state: 'detected', path: 'code.exe', candidates: [] }] },
       '/api/projects/harness/plugins/codex': {
         plugins: [
           { id: 'superpowers', name: 'superpowers', version: '1.4.2', description: '개발 워크플로 스킬 묶음', scope: 'user', enabled: true, marketplace: 'official', components: { skills: ['brainstorming', 'tdd'], agents: ['reviewer'] }, actions: { remove: true } },
@@ -100,6 +138,11 @@ const { chromium } = require('playwright');
       '/api/projects/harness/plugins/claude': {
         plugins: [
           { id: 'stitch', name: 'stitch', version: '2.1.0', description: 'Google Stitch 디자인 연동', scope: 'user', enabled: true, marketplace: 'official', components: { mcp: ['StitchMCP'], skills: ['explore-designs'] }, actions: { enable: true, disable: true, update: true, remove: true } },
+        ],
+      },
+      '/api/projects/harness/plugins/antigravity': {
+        plugins: [
+          { id: 'stitch', name: 'Stitch', version: '2.1.0', description: 'Antigravity Stitch 디자인 플러그인', scope: 'user', enabled: true, marketplace: 'antigravity-marketplace', components: { mcp: ['StitchMCP'], skills: ['explore-designs', 'design-to-code'] }, actions: { enable: false, disable: false, update: false, remove: false }, reason: 'Antigravity 앱의 플러그인 관리자에서 변경하세요.' },
         ],
       },
       '/api/toolchain': {
@@ -157,6 +200,13 @@ const { chromium } = require('playwright');
 
     await page.locator('#open-dashboard').click();
     await page.locator('#session-dashboard-page').waitFor({ state: 'visible' });
+    await page.waitForTimeout(350);
+    // Verify overview strip & live search filter on dashboard
+    assert.equal(await page.locator('.session-overview-strip .overview-card').count(), 3);
+    await page.fill('#session-list-search', '결제');
+    assert.equal(await page.locator('.session-workspace-table tbody tr').count(), 1);
+    await page.fill('#session-list-search', '');
+    assert.equal(await page.locator('.session-workspace-table tbody tr').count(), 2);
     if (shotDir) {
       await page.locator('#theme-switcher').getByRole('button', { name: '화이트 레드', exact: true }).click();
       await page.screenshot({ path: path.join(shotDir, 'dashboard-swiss-red.png') });
@@ -167,15 +217,67 @@ const { chromium } = require('playwright');
     const afterDashboard = await page.locator('#messages').evaluate((node) => node.scrollTop);
     assert.equal(afterDashboard, savedScroll, 'scroll lost after dashboard round-trip');
 
-    await page.locator('#open-settings').click();
-    await page.locator('#settings-page').waitFor({ state: 'visible' });
-    await page.getByRole('link', { name: '플러그인', exact: true }).click();
+    // Verify Code Viewer quick toggle in chat header
+    await page.locator('#toggle-code-viewer').click();
+    await page.locator('#code-viewer').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#toggle-code-viewer').getAttribute('aria-pressed'), 'true');
+    if (shotDir) {
+      await page.screenshot({ path: path.join(shotDir, 'chat-code-matte-yellow.png') });
+    }
+    await page.locator('#toggle-code-viewer').click();
+    await page.locator('#code-viewer').waitFor({ state: 'hidden' });
+
+    // Verify Workflow Studio full-page 3-zone view via unified left rail
+    await page.locator('#nav-workflows').click();
+    await page.waitForURL('**/#workflows');
+    await page.locator('#workflow-dialog').waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: '결제 API 리팩토링 파이프라인 — 결과 검토', exact: true }).click();
+    await page.locator('.wf-stepper .wf-stepper-item').nth(2).waitFor();
+    assert.equal(await page.locator('.wf-saved-rail').isVisible(), true);
+    assert.equal(await page.locator('.wf-studio-inspector').isVisible(), true);
+    assert.equal(await page.locator('.wf-approval-gate').isVisible(), true);
+    if (shotDir) {
+      await page.screenshot({ path: path.join(shotDir, 'workflow-fullpage-matte-yellow.png') });
+    }
+    await page.getByRole('button', { name: '워크플로 닫기', exact: true }).click();
+    await page.locator('#workflow-dialog').waitFor({ state: 'hidden' });
+
+    // Verify full-page Unified Plugins & Toolchain Hub via unified left rail
+    await page.locator('#nav-plugins').click();
+    await page.waitForURL('**/#plugins');
+    await page.locator('#plugins-hub-page').waitFor({ state: 'visible' });
     await page.locator('#plugins-panel').waitFor({ state: 'visible' });
+    await page.locator('.plugin-component-chips .plugin-comp-chip').first().waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.plugin-inspector').first().isVisible(), true);
+    await page.locator('#plugin-tab-antigravity').click();
+    await page.locator('#plugin-pane-antigravity .plugin-card').first().waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#plugin-pane-antigravity .plugin-inspector').isVisible(), true);
+    await page.locator('#plugin-tab-codex').click();
+    await page.locator('#hub-tab-tools').click();
+    await page.waitForURL('**/#plugins/tools');
+    await page.locator('#toolchain-panel .tool-account').nth(2).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#hub-tab-tools').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#hub-tab-plugins').getAttribute('aria-selected'), 'false');
     if (shotDir) {
       await page.locator('#theme-switcher').getByRole('button', { name: '화이트 레드', exact: true }).click();
-      await page.screenshot({ path: path.join(shotDir, 'plugins-swiss-red.png') });
+      await page.screenshot({ path: path.join(shotDir, 'toolchain-fullpage-swiss-red.png') });
+      await page.locator('#hub-tab-plugins').click();
+      await page.waitForURL('**/#plugins');
+      await page.locator('#plugins-panel').waitFor({ state: 'visible' });
+      await page.screenshot({ path: path.join(shotDir, 'plugins-fullpage-swiss-red.png') });
+      await page.locator('#nav-documents').click();
+      await page.locator('#documents-page').waitFor({ state: 'visible' });
+      await page.locator('#document-vault-panel .vault-list article').first().waitFor({ state: 'visible' });
+      await page.screenshot({ path: path.join(shotDir, 'documents-fullpage-swiss-red.png') });
       await page.locator('#theme-switcher').getByRole('button', { name: '블랙 옐로우', exact: true }).click();
     }
+
+    // Verify settings round-trip still preserves chat scroll
+    await page.locator('#nav-chat').click();
+    await page.locator('#messages .message').first().waitFor();
+    await page.locator('#messages').evaluate((node) => { node.scrollTop = 240; });
+    await page.locator('#open-settings').click();
+    await page.locator('#settings-page').waitFor({ state: 'visible' });
     await page.getByRole('button', { name: '← 작업실', exact: true }).click();
     await page.locator('#settings-page').waitFor({ state: 'hidden' });
     const afterSettings = await page.locator('#messages').evaluate((node) => node.scrollTop);
