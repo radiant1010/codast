@@ -1,0 +1,64 @@
+name: Release
+
+# A version tag builds the installer, tries it on a clean Windows and leaves a draft release.
+# Publishing the draft stays a manual decision.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - desktop/**
+      - codast.ps1
+      - start.py
+      - pyproject.toml
+      - uv.lock
+      - tests/browser/installer-smoke.cjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+      - name: The tag must match the app version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./desktop/package.json').version")"
+      - name: Build
+        working-directory: desktop
+        run: npm ci --ignore-scripts && npm run installer
+      - run: npm install --no-save --ignore-scripts --package-lock=false playwright@1.65.1
+      - name: Install, first start, update and uninstall
+        run: node tests/browser/installer-smoke.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: installer
+          path: desktop/dist/CODAST-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: installer
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Only here: this job runs no project code and no npm package.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" CODAST-Setup-*.exe --draft --verify-tag --title "CODAST $GITHUB_REF_NAME" --generate-notes

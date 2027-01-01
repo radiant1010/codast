@@ -10,6 +10,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const exited = (child) => child.exitCode !== null || child.signalCode !== null;
 const serverUrl = (port) => `http://${LOCAL}:${port}`;
 const python = (root) => path.join(root, '.venv', 'Scripts', 'python.exe');
+const sourceVersion = (root) => path.join(root, '.local', 'source-version');
 
 function run(file, args, options = {}) {
   return new Promise((resolve) => {
@@ -25,11 +26,36 @@ function findRoot(start) {
   }
 }
 
+/** Where an installed app runs: a copy of its source next to the packages and records, outside the program folder. */
+const dataFolder = () => path.join(process.env.LOCALAPPDATA, 'CODAST');
+
+/** Puts the files that came with the app into the data folder, unless this exact installation already did. */
+async function installSource(source, root, version) {
+  const stamp = sourceVersion(root);
+  const wanted = `${version} ${fs.statSync(source).mtimeMs}`;
+  if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === wanted) return;
+  await fs.promises.rm(stamp, { force: true }); // An interrupted copy must run again.
+  for (const name of await fs.promises.readdir(source)) {
+    await fs.promises.rm(path.join(root, name), { recursive: true, force: true, maxRetries: 5 });
+    await fs.promises.cp(path.join(source, name), path.join(root, name), { recursive: true });
+  }
+  await fs.promises.mkdir(path.dirname(stamp), { recursive: true });
+  await fs.promises.writeFile(stamp, wanted);
+}
+
+/** An installed app keeps its Python and downloads to itself, so that removing it removes them too. */
+function setupEnvironment(root) {
+  const env = { ...process.env, UV_PROJECT_ENVIRONMENT: path.join(root, '.venv') };
+  if (!fs.existsSync(sourceVersion(root))) return env;
+  const local = path.join(root, '.local');
+  return { ...env, UV_MANAGED_PYTHON: '1', UV_PYTHON_INSTALL_DIR: path.join(local, 'uv-python'), UV_CACHE_DIR: path.join(local, 'uv-cache') };
+}
+
 async function environmentReady(root) {
   if (!fs.existsSync(python(root))) return false;
   const local = path.join(root, '.local', 'uv', 'uv.exe');
-  const env = { ...process.env, UV_PROJECT_ENVIRONMENT: path.join(root, '.venv') };
-  return (await run(fs.existsSync(local) ? local : 'uv', ['sync', '--locked', '--inexact', '--check'], { cwd: root, env })).ok;
+  return (await run(fs.existsSync(local) ? local : 'uv', ['sync', '--locked', '--inexact', '--check'],
+    { cwd: root, env: setupEnvironment(root) })).ok;
 }
 
 /** Same uv, Python and package policy as `codast.cmd start`, because it is the same script. */
@@ -37,7 +63,7 @@ function startSetup(root, logFd) {
   const command = '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); & .\\codast.ps1 setup; exit $LASTEXITCODE';
   return spawn(path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command],
-    { cwd: root, windowsHide: true, stdio: ['ignore', logFd, logFd] });
+    { cwd: root, env: setupEnvironment(root), windowsHide: true, stdio: ['ignore', logFd, logFd] });
 }
 
 function finished(child) {
@@ -154,6 +180,6 @@ function lastLine(file) {
 }
 
 module.exports = {
-  choosePort, environmentReady, findRoot, finished, killTree, lastLine, previousServer,
+  choosePort, dataFolder, environmentReady, findRoot, finished, installSource, killTree, lastLine, previousServer,
   replaceServer, runningJobs, serverUrl, startServer, startSetup, stop, waitReady,
 };

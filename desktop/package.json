@@ -3,13 +3,14 @@
   "productName": "CODAST",
   "version": "0.1.0",
   "private": true,
-  "description": "CODAST desktop app for a local checkout",
+  "description": "CODAST desktop app",
   "author": "CODAST",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test ../tests/test_desktop.cjs",
-    "build": "electron-builder --win dir --publish never"
+    "build": "electron-builder --win dir --publish never",
+    "installer": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "45.8.3",
@@ -20,6 +21,17 @@
     "productName": "CODAST",
     "directories": { "output": "dist" },
     "files": ["*.js", "*.html", "*.css"],
-    "win": { "target": "dir", "signExecutable": false }
+    "extraResources": [
+      { "from": "../app", "to": "codast/app", "filter": ["**/*", "!**/__pycache__"] },
+      { "from": "../docs/development-guide.md", "to": "codast/docs/development-guide.md" },
+      { "from": "../start.py", "to": "codast/start.py" },
+      { "from": "../codast.ps1", "to": "codast/codast.ps1" },
+      { "from": "../pyproject.toml", "to": "codast/pyproject.toml" },
+      { "from": "../uv.lock", "to": "codast/uv.lock" },
+      { "from": "../.python-version", "to": "codast/.python-version" }
+    ],
+    "electronLanguages": ["ko", "en-US"],
+    "win": { "target": "dir", "signExecutable": false },
+    "nsis": { "artifactName": "CODAST-Setup-${version}.${ext}", "differentialPackage": false, "include": "installer.nsh" }
   }
 }

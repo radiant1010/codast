@@ -84,9 +84,11 @@ async function replacePrevious(root) {
 /** Runs setup and the server once. Returns false when the user chose to keep the previous server. */
 async function start() {
   report('check', '실행 환경을 확인하는 중입니다');
-  const root = backend.findRoot(process.env.CODAST_HOME || (app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname));
+  const checkout = backend.findRoot(process.env.CODAST_HOME || (app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname));
+  const root = checkout || (app.isPackaged && !process.env.CODAST_HOME ? backend.dataFolder() : null);
   if (!root) throw new Error('CODAST 폴더를 찾지 못했습니다. 앱을 CODAST 저장소 폴더 안에서 실행하세요.');
   if (!(await replacePrevious(root))) return false;
+  if (!checkout) await backend.installSource(path.join(process.resourcesPath, 'codast'), root, app.getVersion());
   if (!(await backend.environmentReady(root))) {
     if (stopping) return false;
     report('install', 'Python과 패키지를 설치하는 중입니다', '처음 실행하거나 패키지가 바뀌었을 때만 진행하며 몇 분 걸릴 수 있습니다.');

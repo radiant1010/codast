@@ -8,6 +8,26 @@ CODAST는 Codex, Claude Code와 Antigravity에 맡긴 작업의 지시, 자료, 
 
 ## 설치와 실행
 
+Windows에서는 저장소 없이 [설치 파일](#windows-설치-파일)로 사용할 수 있다. 소스를 고치거나 다른 운영체제에서 사용하려면 [저장소에서 실행](#저장소에서-실행)한다.
+
+### Windows 설치 파일
+
+[Releases](https://github.com/radiant1010/codast/releases)에서 `CODAST-Setup-버전.exe`를 내려받아 실행한다. 관리자 권한, Git, Python과 Node.js는 필요하지 않다. 첫 실행에서는 uv, Python, 패키지와 한글 OCR 모델을 인터넷에서 내려받으며, 이후에는 바로 시작한다.
+
+- **보안 경고:** 설치 파일에는 코드 서명이 없어 `Windows의 PC 보호` 화면이 나타날 수 있다. 이 저장소의 Releases에서 받은 파일이 맞으면 **추가 정보**, **실행**을 차례로 누른다. 받은 파일이 같은지 확인하려면 `Get-FileHash .\CODAST-Setup-버전.exe`의 결과를 릴리스 화면의 SHA-256 값과 비교한다. [스마트 앱 컨트롤](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003)이 켜진 PC에서는 예외를 허용하는 버튼 없이 차단될 수 있으며, 그 환경에서의 동작은 확인하지 않았다.
+- **PC마다 필요한 준비:** AI를 실행하려면 그 PC에 Codex, Claude Code 또는 Antigravity CLI를 설치하고 로그인해야 한다. 프로젝트와 채팅 기록은 PC 사이에 동기화되지 않는다.
+- **저장 위치:** 프로젝트와 채팅 기록은 `%LOCALAPPDATA%\CODAST\workspaces`에 저장한다. 같은 폴더의 다른 파일은 앱이 관리하므로 직접 고치지 않는다. 창 위치, 테마, 작성 중인 초안과 로그는 `%APPDATA%\CODAST`에 저장한다.
+- **업데이트:** 자동 업데이트는 없다. 진행 중인 작업을 마친 뒤 새 설치 파일을 실행하면 기록과 내려받은 패키지를 유지하고 앱만 바꾼다.
+- **제거:** Windows 설정의 **앱**에서 제거하면 앱과 내려받은 Python, 패키지를 지우고 기록은 남긴다. 기록까지 지우려면 제거한 뒤 `%LOCALAPPDATA%\CODAST`와 `%APPDATA%\CODAST` 폴더를 직접 삭제한다.
+
+저장소에서 쓰던 기록은 자동으로 가져오지 않는다. 옮기려면 설치한 앱에서 작업을 시작하기 전에 다음 순서로 복사한다. 이미 만든 기록과 합쳐지지는 않는다.
+
+1. 설치한 앱을 한 번 실행한 뒤 닫고, 저장소에서 실행한 CODAST도 종료한다.
+2. `%LOCALAPPDATA%\CODAST\workspaces` 폴더를 지우고, 저장소의 `workspaces` 폴더를 그 자리에 복사한다.
+3. 앱을 다시 실행한다. CODAST 안에서 만든 프로젝트는 폴더 경로가 바뀌므로 Codex나 Claude의 이전 대화를 이어서 실행하지 못할 수 있다. 외부 폴더를 연결한 프로젝트는 경로가 그대로다.
+
+### 저장소에서 실행
+
 저장소를 내려받은 뒤 프로젝트 폴더에서 아래 실행 명령 전체를 입력하면 CODAST에 필요한 패키지를 준비하고 서버를 시작한다. 현재 설치와 실행을 검증한 운영체제는 Windows이며, Linux와 macOS용 실행기와 Homebrew 설치 방법도 제공하지만 해당 환경에서의 실제 동작은 아직 검증하지 않았다.
 
 Windows에서는 다음 명령으로 실행한다.
@@ -50,15 +70,15 @@ sh ./codast.sh start
 
 기본 포트를 바꾸려면 환경변수 `CODAST_PORT`를 지정하거나 `python start.py --port 8801`처럼 실행한다.
 
-### Windows 데스크톱 앱
+### 저장소에서 데스크톱 앱 실행
 
-브라우저 대신 전용 창에서 CODAST를 사용할 수 있다. 앱이 Python과 패키지 준비, 서버 시작과 종료를 함께 처리하므로 서버를 따로 실행하지 않는다. 처음 한 번은 [Node.js](https://nodejs.org) 22.12 이상이 필요하다.
+설치 파일 없이 저장소의 소스로도 전용 창에서 CODAST를 사용할 수 있다. 앱이 Python과 패키지 준비, 서버 시작과 종료를 함께 처리하므로 서버를 따로 실행하지 않는다. 처음 한 번은 [Node.js](https://nodejs.org) 22.12 이상이 필요하다.
 
 ```powershell
 .\codast.cmd desktop
 ```
 
-터미널 없이 실행하려면 실행 파일을 한 번 만든 뒤 `desktop\dist\win-unpacked\CODAST.exe`를 연다. 바로 가기를 만들거나 작업 표시줄에 고정해도 된다. 이 파일은 상위 폴더에서 CODAST 저장소를 찾으므로 저장소 밖으로 옮기지 않는다. 저장소를 업데이트해 `desktop` 폴더가 바뀌면 실행 파일도 다시 만든다.
+터미널 없이 실행하려면 실행 파일을 한 번 만든 뒤 `desktop\dist\win-unpacked\CODAST.exe`를 연다. 바로 가기를 만들거나 작업 표시줄에 고정해도 된다. 이 파일은 상위 폴더에서 CODAST 저장소를 찾으므로 저장소 밖으로 옮기지 않는다. 밖으로 옮기면 저장소 대신 설치한 앱과 같은 데이터 폴더를 사용한다. 저장소를 업데이트해 `desktop` 폴더가 바뀌면 실행 파일도 다시 만든다.
 
 ```powershell
 npm --prefix desktop ci
@@ -265,6 +285,19 @@ uv run python -m pytest -q
 ```
 
 저장소의 개발 규칙은 [AGENTS.md](AGENTS.md)에 정리되어 있으며, 작업 요청에 필요한 내용과 작성 형식은 [작업 지시서 예시](docs/task-request-example.md)에서 확인할 수 있다.
+
+### Windows 설치 파일 만들기
+
+설치 파일은 저장소에 넣지 않고 GitHub Releases로 배포한다. 로컬에서는 다음 명령으로 `desktop\dist`에 만든다.
+
+```powershell
+npm --prefix desktop ci
+npm --prefix desktop run installer
+```
+
+`tests/browser/installer-smoke.cjs`는 이 파일을 실제로 설치해 첫 실행, 업데이트와 제거를 확인한다. 실제 설치 위치와 데이터 폴더를 사용하므로 CODAST를 이미 설치했거나 데이터가 있는 계정에서는 시작하지 않는다.
+
+배포할 때는 `desktop/package.json`과 `desktop/package-lock.json`의 버전을 올려 커밋한 뒤, 같은 버전의 태그(예: `v0.1.0`)를 푸시한다. GitHub Actions가 설치 파일을 만들고 검사한 뒤 초안 릴리스에 올리며, 내용을 확인하고 GitHub에서 직접 공개한다.
 
 ### SonarQube 로컬 검사
 
