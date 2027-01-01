@@ -480,13 +480,16 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 .command-entry:has(> .attachment-notice:not(:empty)) > .composer-toolbar { border-radius: 0; }
 #workspace .composer-toolbar > select {
   height: 32px; min-height: 32px; border-radius: 999px; background-color: var(--codast-surface-container);
-  border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px; padding: 3px 32px 3px 12px;
+  border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px; padding: 3px 32px 3px 12px; transition: none;
 }
+#workspace .composer-toolbar > #reasoning-effort { min-width: 148px; }
 #workspace .composer-toolbar > select:hover { background-color: var(--codast-surface-high); }
 .composer-toolbar > #mode { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; margin: 0; padding: 0; }
 .model-picker > summary, .workspace-fold #execution-summary {
-  display: inline-flex; align-items: center; gap: 8px; height: 32px; min-height: 32px; line-height: 20px; padding: 5px 12px;
-  border-radius: 999px; background: var(--codast-surface-container); border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-width: 196px; max-width: 264px; height: 32px; min-height: 32px; line-height: 20px; padding: 5px 12px;
+  border-radius: 999px; background: var(--codast-surface-container); border: 1px solid var(--codast-border);
+  color: var(--codast-text); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: none;
 }
 .model-picker > summary::after {
   content: ""; width: 6px; height: 6px; margin: -2px 0 0 2px; flex: none;
@@ -497,12 +500,12 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 
 /* 2-Column Cascading Menu: Left Agent List -> Right Model Submenu */
 .execution-menu {
-  width: 460px; max-width: calc(100vw - 32px); padding: 0; overflow: hidden; border-radius: 10px; z-index: 60;
+  width: 480px; max-width: calc(100vw - 32px); padding: 0; overflow: hidden; border-radius: 10px; z-index: 60;
 }
 .execution-menu > label[for="client"], .execution-menu > #client, .exec-native-hidden {
   position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; margin: 0; padding: 0;
 }
-.exec-cascade { display: grid; grid-template-columns: 152px minmax(0, 1fr); min-height: 184px; max-height: 52dvh; }
+.exec-cascade { display: grid; grid-template-columns: 156px minmax(0, 1fr); height: min(320px, 52dvh); }
 .exec-agent-col {
   display: flex; flex-direction: column; gap: 2px; padding: 8px 6px;
   border-right: 1px solid var(--codast-border); background: var(--codast-surface-low);
@@ -537,7 +540,7 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 .exec-model-tag { flex: none; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--codast-warning-bg); color: var(--codast-warning); white-space: nowrap; }
 .exec-model-empty { padding: 16px 12px; margin: 0; font-size: 12px; color: var(--codast-muted); }
 .exec-model-check { flex: none; font-size: 12px; font-weight: 700; }
-.exec-model-col > .hint { padding: 8px 12px; margin: 0; font-size: 11.5px; line-height: 1.45; border-top: 1px solid var(--codast-border); background: var(--codast-surface-low); }
+.exec-model-col > .hint { flex: none; min-height: 48px; max-height: 76px; overflow-y: auto; padding: 8px 12px; margin: 0; font-size: 11.5px; line-height: 1.45; border-top: 1px solid var(--codast-border); background: var(--codast-surface-low); }
 
 .mode-segmented {
   display: inline-flex; align-items: center; gap: 2px; padding: 2px;
@@ -746,7 +749,8 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
   .command-entry > .workflow-launch .wf-launch-label, .command-entry #send .send-label { display: none; }
   .command-entry > .workflow-launch > button { padding: 0 7px; }
   .execution-menu { width: min(360px, calc(100vw - 24px)); left: 0; }
-  .exec-cascade { grid-template-columns: 112px minmax(0, 1fr); }
+  .exec-cascade { height: min(260px, 46dvh); grid-template-columns: 112px minmax(0, 1fr); }
+  .model-picker > summary, .workspace-fold #execution-summary, #workspace .composer-toolbar > #reasoning-effort { min-width: 0; max-width: 100%; }
   .workspace-fold .composer-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px; padding: 6px 8px; }
   .workspace-fold #model-picker { grid-column: 1 / 3; grid-row: 1; max-width: 100%; }
   .workspace-fold #send { grid-column: 3; grid-row: 1 / 3; align-self: end; min-width: 34px; width: 34px; padding: 0; justify-content: center; margin: 0; }

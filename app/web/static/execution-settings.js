@@ -140,7 +140,7 @@
     const items=[];
     if(!data&&failed){
       items.push(el('p','연결된 모델 정보를 확인하지 못했습니다','exec-model-empty'));
-    }else if(!data&&(isFetching||!isSame)){
+    }else if((isFetching&&!(data?.models?.length))||(!data&&!isSame)){
       items.push(el('p','모델 목록을 불러오는 중…','exec-model-empty'));
     }else{
       const planBlocked=unpaidReason(data);

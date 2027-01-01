@@ -207,13 +207,21 @@ def test_antigravity_options_parses_cli_models_and_handles_failures(agy, monkeyp
     ]
     assert [row['reasoningEffort'] for row in parsed[0]['supportedReasoningEfforts']] == ['low', 'medium', 'high', 'xhigh', 'max']
 
-    monkeypatch.setattr('app.llm.antigravity_options.subprocess.run', lambda *args, **kwargs:
-        subprocess.CompletedProcess(args[0], 0, 'gemini-4-neon-high\tGemini Neon (High)\n', ''))
+    calls = []
+    def fake_agy(*args, **kwargs):
+        calls.append(args[0])
+        return subprocess.CompletedProcess(args[0], 0, 'gemini-4-neon-high\tGemini Neon (High)\n', '')
+    monkeypatch.setattr('app.llm.antigravity_options.subprocess.run', fake_agy)
     monkeypatch.setattr('app.api.routes.executable', lambda *args: 'agy.exe')
     response = agy.get('/api/clients/antigravity/options')
     assert response.status_code == 200
     assert response.json()['state'] == 'available'
     assert response.json()['models'][0]['model'] == 'gemini-4-neon-high'
+    assert agy.get('/api/clients/antigravity/options').status_code == 200
+    assert len(calls) == 1
+    assert agy.put('/api/clients/antigravity', json={'path': ''}).status_code == 200
+    assert agy.get('/api/clients/antigravity/options').status_code == 200
+    assert len(calls) == 2
 
     monkeypatch.setattr('app.llm.antigravity_options.subprocess.run', lambda *args, **kwargs:
         subprocess.CompletedProcess(args[0], 1, '', 'Error: authentication required. Run agy login.'))

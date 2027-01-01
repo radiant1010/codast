@@ -116,23 +116,48 @@ async def clients(request: Request):
     return {'clients': [{**row, 'login': request.app.state.client_login.view(row['client'])} for row in rows]}
 
 
+def _cached_options(request: Request, client: str, path: str, loader):
+    import time
+    cache = getattr(request.app.state, 'options_cache', None)
+    if cache is None:
+        cache = {}
+        request.app.state.options_cache = cache
+    now = time.monotonic()
+    entry = cache.get((client, path))
+    if entry and now < entry[0]:
+        return entry[1]
+    data = loader(path)
+    cache[(client, path)] = (now + 60, data)
+    return data
+
+
+def _clear_options_cache(request: Request, client: str):
+    cache = getattr(request.app.state, 'options_cache', None)
+    if cache:
+        for key in [k for k in cache if k[0] == client]:
+            cache.pop(key, None)
+
+
 @router.post('/clients/{client}/login')
 async def login_client(client: str, request: Request):
     if client not in PROVIDERS:
         raise ValueError('지원하지 않는 클라이언트입니다.')
+    _clear_options_cache(request, client)
     return request.app.state.client_login.start(client, service(request).storage.client_path(client))
 
 
 @router.get('/clients/claude/options')
 def claude_execution_options(request: Request):
     from app.llm.claude_options import claude_options
-    return claude_options(executable('claude', service(request).storage.client_path('claude')))
+    path = executable('claude', service(request).storage.client_path('claude'))
+    return _cached_options(request, 'claude', path, claude_options)
 
 
 @router.get('/clients/antigravity/options')
 def antigravity_execution_options(request: Request):
     from app.llm.antigravity_options import antigravity_options
-    return antigravity_options(executable('antigravity', service(request).storage.client_path('antigravity')))
+    path = executable('antigravity', service(request).storage.client_path('antigravity'))
+    return _cached_options(request, 'antigravity', path, antigravity_options)
 
 
 @router.post('/connections/check')
@@ -160,6 +185,7 @@ async def pick_client_executable(client: str, request: Request):
 def configure_client(client: str, body: ClientConfig, request: Request):
     if client not in PROVIDERS:
         raise ValueError('지원하지 않는 클라이언트입니다.')
+    _clear_options_cache(request, client)
     path = executable(client, body.path) if body.path else ''
     service(request).storage.save_client_path(client, path)
     return {'client': client, 'path': path}
