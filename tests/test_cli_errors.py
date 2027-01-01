@@ -38,7 +38,6 @@ def test_failed_execution_persists_original_after_reopening(tmp_path, monkeypatc
 
     monkeypatch.setattr(ProcessRunner, 'run', run)
     monkeypatch.setattr('app.core.orchestrator.executable', lambda *args: sys.executable)
-    monkeypatch.setattr('app.core.toolchain.Toolchain.configuration', lambda *args: {})
     service = create_app(tmp_path/'workspace').state.harness
     service.projects.create('one')
     with pytest.raises(RuntimeError):

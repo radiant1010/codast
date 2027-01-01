@@ -144,7 +144,7 @@ def open_file(storage, ide, root, path, line=None, column=None):
                                    stderr=subprocess.DEVNULL, env=env, **detached)
     except OSError as exc:
         raise ValueError('IDE를 실행하지 못했습니다. IDE 연결에서 실행 파일을 확인하세요.') from exc
-    # ponytail: 5초 안의 종료만 관찰하며, 이후 결과 확인은 IDE별 통신 API가 필요하다.
+    # 5초 안의 종료만 관찰하며, 이후 결과 확인은 IDE별 통신 API가 필요하다.
     deadline = time.monotonic() + 5
     while True:
         code = process.poll()

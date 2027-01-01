@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($Command -eq 'help') {
-    Write-Host '.\codast.cmd init    - Install packages and shared Serena/Context7 tools'
+    Write-Host '.\codast.cmd init    - Prepare uv, Python, packages and the Korean OCR model'
     Write-Host '.\codast.cmd start   - Prepare packages and start CODAST (default)'
     Write-Host '.\codast.cmd desktop - Start the desktop app (needs Node.js)'
     Write-Host '.\codast.cmd setup   - Only prepare Python and packages (used by the desktop app)'
@@ -76,7 +76,7 @@ try {
     }
     if ($Command -eq 'setup') { exit 0 }
     if ($Command -eq 'init') {
-        & $uvPath run --no-sync python -m app.core.toolchain --uv $uvPath
+        & $uvPath run --no-sync python -m app.core.material_image_guard
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Write-Host 'Setup complete. Run .\codast.cmd start to open the server.'
         Write-Host 'Install and sign in to Codex or Claude Code separately to use AI.'

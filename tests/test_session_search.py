@@ -9,8 +9,8 @@ from app.core import native_threads, claude_threads
 from app.core.session_search import SessionSearch
 from app.core.storage import Storage
 from app.core.transcript import PREFIX, display_message
+from tests.test_transcript import OLD_TOOL_GUIDE
 from app.core.questions import QUESTION_INSTRUCTION
-from app.core.toolchain import TOOL_GUIDE
 from app.models.schemas import Command
 
 
@@ -42,7 +42,7 @@ def test_local_body_search_and_message_destination(search, tmp_path):
         search.context('two', tmp_path, rows[0]['key'])
 
 
-@pytest.mark.parametrize('tool_guide', ['', TOOL_GUIDE], ids=['without-tools', 'with-tools'])
+@pytest.mark.parametrize('tool_guide', ['', OLD_TOOL_GUIDE], ids=['without-tools', 'with-tools'])
 def test_codex_full_history_is_indexed_without_internal_content(search, tmp_path, monkeypatch, tool_guide):
     identity = str(uuid4())
     calls = []
@@ -98,7 +98,7 @@ def test_existing_index_rereads_native_transcripts_after_parser_update(search, t
     search.close()
     reopened = SessionSearch(search.storage)
     reads = []
-    prompt = PREFIX+QUESTION_INSTRUCTION+TOOL_GUIDE+json.dumps(
+    prompt = PREFIX+QUESTION_INSTRUCTION+OLD_TOOL_GUIDE+json.dumps(
         {'task':'복구할 사용자요청', 'rules':['비공개룰'], 'files':[], 'history':[]})
     def read():
         reads.append('read')

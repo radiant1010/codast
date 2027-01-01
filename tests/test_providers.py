@@ -21,8 +21,7 @@ def test_registry_is_the_only_list_of_clients():
 
 
 def test_antigravity_lacks_what_only_the_other_clients_support():
-    shared = {'native_threads', 'mcp_injection'}
-    assert shared <= PROVIDERS['codex'].capabilities and shared <= PROVIDERS['claude'].capabilities
+    assert all('native_threads' in PROVIDERS[client].capabilities for client in ('codex', 'claude'))
     assert PROVIDERS['antigravity'].capabilities == {'workspace_temp_delivery'}
     assert 'workspace_temp_delivery' in PROVIDERS['codex'].capabilities
     assert 'workspace_temp_delivery' not in PROVIDERS['claude'].capabilities

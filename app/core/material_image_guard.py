@@ -204,7 +204,7 @@ def _upright(engine, image):
 def _under_stamps(engine, image, found):
     """Read again without red when there is enough of it: a seal hides the black line below it.
 
-    ponytail: red ink only, the usual color of Korean seals. Blue is far more often the text itself.
+    Red ink only, the usual color of Korean seals. Blue is far more often the text itself.
     """
     import numpy
     pixels = numpy.asarray(image).astype('int16')
@@ -507,7 +507,7 @@ REMARK = re.compile(rf'(?:{"|".join(OTHER_FIELDS)})\s*:|※')
 def label_fields(lines, options):
     """Name the boxes that hold the value of a known field name, as table headers do for extracted text.
 
-    ponytail: geometry and value shapes only. A label row votes for "table" or "form"; without a majority both
+    Geometry and value shapes only. A label row votes for "table" or "form"; without a majority both
     directions are protected, which can cover a neighbouring heading. Use a table model if that hides too much.
     """
     # One stray character after a label is recognition noise, not its value.
@@ -552,7 +552,7 @@ def label_fields(lines, options):
         """Labels under each other that each have their value beside them are rows of a form, whatever the vote says.
 
         The last label of a form could also be the heading of a table that follows, so there the first cell below must not fit it.
-        ponytail: a table of the same width right below, with a heading like '장비명' beside '이름' and a first name that
+        A table of the same width right below, with a heading like '장비명' beside '이름' and a first name that
         does not look like one, is still taken for a form. Use a table model if such pages turn up.
         """
         if index not in paired: return False
@@ -578,7 +578,7 @@ def label_fields(lines, options):
 def _spelling(parts, pictures):
     """Give an address or code that OCR misread the spelling that the document text or an earlier picture uses.
 
-    ponytail: only look-alike characters are treated as equal, so two real values that differ in nothing but O/0,
+    Only look-alike characters are treated as equal, so two real values that differ in nothing but O/0,
     l/1 or punctuation share a label. Compare the pixels if that ever matters.
     """
     token = re.compile('[A-Za-z0-9][A-Za-z0-9._%+@-]{2,}[A-Za-z0-9]')
@@ -679,4 +679,5 @@ def _notices(parts, saved, reasons, assets):
 
 
 if __name__ == '__main__':
-    raise SystemExit(0 if install_model() else 1)
+    # Without the OCR package (Python 3.13 or newer) there is no model to prepare, so init still succeeds.
+    raise SystemExit(0 if install_model() or find_spec('rapidocr_onnxruntime') is None else 1)

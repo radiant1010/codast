@@ -17,37 +17,36 @@ function screen(api){
   const all=(n=page)=>n?[n,...n.children.flatMap(c=>all(c))]:[];
   return {nodes,all,get page(){return page;},open:()=>page?.fire('settings-open')};
 }
-const row=(id,defaults,state)=>({id,name:id,default:defaults,description:'description',url:'https://example.com',clients:Object.fromEntries(['codex','claude'].map(c=>[c,{state,connection:'not_verified',guide:id+' guide'}]))});
-const report=()=>({clients:{codex:{state:'installed',auth:'ready'},claude:{state:'installed',auth:'check_required'}},tools:[row('core',true,'installed'),row('github',false,'missing'),row('notion',false,'installed')],errors:[]});
+const row=(id,state)=>({id,name:id,description:'description',url:'https://example.com',clients:Object.fromEntries(['codex','claude'].map(c=>[c,{state,connection:'not_verified',guide:id+' guide'}]))});
+const report=()=>({clients:{codex:{state:'installed',auth:'ready'},claude:{state:'installed',auth:'check_required'}},tools:[row('github','missing'),row('notion','installed')]});
+const says=(ui,text,node)=>ui.all(node).some(n=>String(n.textContent).includes(text));
 
-test('opening tools is read-only and optional services are collapsed by default',async()=>{
-  const calls=[];const ui=screen(async(path,method)=>{calls.push([path,method]);return report();});
+test('opening the screen only reads and shows each tool with its state',async()=>{
+  const calls=[];const ui=screen(async(...args)=>{calls.push(args);return report();});
   assert.ok(ui.page);await ui.open();
-  assert.equal(calls.length,1);assert.equal(calls[0][0],'/toolchain');assert.ok(!calls[0][1]);
-  assert.ok(ui.all().some(n=>String(n.textContent).includes('로그인 필요')));
-  assert.equal(ui.nodes['tool-card-github'].hidden,true);
-  ui.nodes['tool-filter'].value='all';await ui.nodes['tool-filter'].fire('change');
-  assert.equal(ui.nodes['tool-card-github'].hidden,false);
-  ui.nodes['tool-search'].value='notion';await ui.nodes['tool-search'].fire('input');
-  assert.equal(ui.nodes['tool-card-github'].hidden,true);
+  assert.deepEqual(calls,[['/toolchain']]);
+  assert.ok(says(ui,'로그인 필요'));
+  assert.ok(says(ui,'설치 필요',ui.nodes['tool-card-github']));assert.ok(says(ui,'설치됨',ui.nodes['tool-card-notion']));
+  assert.ok(says(ui,'자동으로 설치하거나 연결하지 않습니다'));
+  assert.equal(ui.nodes['tool-install'],undefined);
 });
 
 test('connection instructions replace one pane without opening login windows',async()=>{
   const ui=screen(async()=>report());await ui.open();
   await ui.nodes['tool-guide-github-codex'].fire('click');
   assert.equal(ui.nodes['tool-help'].hidden,false);
-  assert.ok(ui.all(ui.nodes['tool-help']).some(n=>String(n.textContent).includes('github guide')));
+  assert.ok(says(ui,'github guide',ui.nodes['tool-help']));
   await ui.nodes['tool-guide-notion-claude'].fire('click');
-  assert.ok(!ui.all(ui.nodes['tool-help']).some(n=>String(n.textContent).includes('github guide')));
-  assert.ok(ui.all(ui.nodes['tool-help']).some(n=>String(n.textContent).includes('notion guide')));
+  assert.ok(!says(ui,'github guide',ui.nodes['tool-help']));
+  assert.ok(says(ui,'notion guide',ui.nodes['tool-help']));
 });
 
-test('install is explicit, prevents double submission and retains partial failures',async()=>{
-  let finish;const calls=[];const ui=screen(async(path,method,body)=>{calls.push({path,method,body});if(method==='POST')return new Promise(resolve=>finish=resolve);return report();});
-  await ui.open();const run=ui.nodes['tool-install'].fire('click');
-  assert.equal(ui.nodes['tool-install'].disabled,true);
-  await ui.nodes['tool-install'].fire('click');
-  finish({...report(),errors:[{client:'claude',tool:'core',message:'retry required'}]});await run;
-  assert.equal(calls.filter(c=>c.method==='POST').length,1);
-  assert.ok(ui.all().some(n=>String(n.textContent).includes('retry required')));
+test('refreshing ignores a second click and keeps the reason of a failure',async()=>{
+  let fail,calls=0;const ui=screen(async()=>{if(++calls===1)return report();return new Promise((resolve,reject)=>fail=reject);});
+  await ui.open();const run=ui.nodes['tool-refresh'].fire('click');
+  assert.equal(ui.nodes['tool-refresh'].disabled,true);
+  await ui.nodes['tool-refresh'].fire('click');
+  fail(new Error('연결 끊김'));await run;
+  assert.equal(calls,2);assert.equal(ui.nodes['tool-refresh'].disabled,false);
+  assert.ok(says(ui,'연결 끊김'));
 });

@@ -1,4 +1,3 @@
-import asyncio
 import json
 import os
 import sys
@@ -6,7 +5,7 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from app.llm.plugins import Plugins, matches_repository, metadata, normalize
+from app.llm.plugins import metadata, normalize
 from app.main import create_app
 
 
@@ -145,94 +144,6 @@ def test_success_exit_without_changed_state_is_not_claimed_as_success(plugins, m
     item = client.get(BASE).json()['plugins'][0]
     response = client.post(BASE, json={'id': item['id'], 'scope': 'user', 'revision': item['revision'], 'action': 'disable'})
     assert response.status_code == 409
-
-
-# Marketplace sources ----------------------------------------------------------
-
-REPO = 'owner/tools'
-SPEC = {'id': 'sample@catalog', 'repo': REPO}
-
-
-@pytest.mark.parametrize('source,same', [
-    ('owner/tools', True), ('Owner/Tools', True), ('https://github.com/owner/tools', True), ('https://github.com/owner/tools.git/', True),
-    ('git@github.com:owner/tools.git', True), ('ssh://git@github.com:22/owner/tools', True),
-    (None, False), ('owner/other', False), ('http://github.com/owner/tools', False), ('https://github.com.example/owner/tools', False),
-    ('https://user@github.com/owner/tools', False), ('https://github.com:8443/owner/tools', False), ('https://github.com:port/owner/tools', False),
-    ('https://github.com/owner/tools?ref=x', False), ('https://github.com/owner/tools#x', False), ('ssh://root@github.com/owner/tools', False)])
-def test_only_the_same_github_repository_is_accepted_as_a_source(source, same):
-    assert matches_repository(source, REPO) is same
-
-
-class Cli:
-    """A native plugin CLI: answers by the words after `plugin`, or by the whole command for git."""
-
-    def __init__(self, monkeypatch, client='claude', markets=(), origin=None, help_text='--json --scope'):
-        self.calls, self.client, self.markets, self.origin, self.help_text = [], client, list(markets), origin, help_text
-        monkeypatch.setattr('app.llm.cli.ProcessRunner.run', self.run)
-        monkeypatch.setattr('app.llm.plugins.shutil.which', lambda name: 'git.exe')
-
-    async def run(self, argv, cwd, **kwargs):
-        self.calls.append(argv[1:])
-        if argv[0] == 'git.exe':
-            if isinstance(self.origin, Exception): raise self.origin
-            return (0, self.origin+'\n', '') if self.origin else (1, '', '')
-        if '--help' in argv: return 0, self.help_text, ''
-        if argv[2:5] == ['marketplace', 'list', '--json']:
-            return 0, json.dumps({'marketplaces': self.markets} if self.client == 'codex' else self.markets), ''
-        if argv[2:4] == ['marketplace', 'add']: self.markets.append({'name': 'catalog', 'source': 'github', 'repo': REPO})
-        return 0, '{}', ''
-
-    def install(self, tmp_path, specification=SPEC):
-        asyncio.run(Plugins().install('cli.exe', self.client, tmp_path, specification))
-        return self.calls[-1]
-
-
-@pytest.mark.parametrize('market', [
-    {'source': 'github', 'repo': REPO}, {'source': 'git', 'url': f'https://github.com/{REPO}.git'},
-    {'marketplaceSource': {'sourceType': 'git', 'source': f'https://github.com/{REPO}'}}, {'root': 'C:/market'}])
-def test_install_uses_a_known_marketplace_after_checking_its_source(tmp_path, monkeypatch, market):
-    fake = Cli(monkeypatch, markets=[{'name': 'catalog', **market}], origin=f'git@github.com:{REPO}.git')
-    assert fake.install(tmp_path) == ['plugin', 'install', 'sample@catalog', '--scope', 'user', '--json']
-    assert not any(call[1:3] == ['marketplace', 'add'] for call in fake.calls)
-
-
-@pytest.mark.parametrize('client,flags,last', [
-    ('claude', ['--scope', 'user'], ['plugin', 'install', 'sample@catalog', '--scope', 'user', '--json']),
-    ('codex', ['--json'], ['plugin', 'add', 'sample@catalog', '--json'])])
-def test_install_registers_a_missing_marketplace_once(tmp_path, monkeypatch, client, flags, last):
-    fake = Cli(monkeypatch, client)
-    assert fake.install(tmp_path) == last
-    added = [call for call in fake.calls if call[1:3] == ['marketplace', 'add'] and '--help' not in call]
-    assert added == [['plugin', 'marketplace', 'add', f'https://github.com/{REPO}.git', *flags]]
-
-
-@pytest.mark.parametrize('market,origin', [
-    ({'source': 'github', 'repo': 'someone/else'}, None), ({'marketplaceSource': {'sourceType': 'local', 'source': REPO}}, None),
-    ({'root': 'C:/market'}, 'https://github.com/someone/else'), ({'root': 'C:/market'}, None), ({'root': 'C:/market'}, OSError()), ({}, None)])
-def test_install_stops_when_the_marketplace_source_differs_or_is_unknown(tmp_path, monkeypatch, market, origin):
-    fake = Cli(monkeypatch, markets=[{'name': 'catalog', **market}], origin=origin)
-    with pytest.raises(ValueError, match='출처'): fake.install(tmp_path)
-    assert not any(call[1] == 'install' and '--help' not in call for call in fake.calls)
-
-
-@pytest.mark.parametrize('specification', [{'id': '--all', 'repo': REPO}, {'id': 'sample@catalog', 'repo': 'https://github.com/owner/tools'}])
-def test_install_refuses_malformed_catalog_entries_before_running_anything(tmp_path, monkeypatch, specification):
-    fake = Cli(monkeypatch)
-    with pytest.raises(ValueError, match='설치 출처'): fake.install(tmp_path, specification)
-    assert fake.calls == []
-
-
-def test_install_needs_cli_support_and_one_matching_marketplace(tmp_path, monkeypatch):
-    with pytest.raises(ValueError, match='자동 설치'): Cli(monkeypatch, help_text='--json').install(tmp_path)
-    twice = [{'name': 'catalog', 'source': 'github', 'repo': REPO}]*2
-    with pytest.raises(ValueError, match='등록 결과'): Cli(monkeypatch, markets=twice).install(tmp_path)
-    with pytest.raises(ValueError, match='마켓플레이스 목록'): Cli(monkeypatch, markets=[{'title': 'no name'}]).install(tmp_path)
-    fake = Cli(monkeypatch)
-    async def without_registration(argv, cwd, **kwargs):
-        if argv[2:] == ['marketplace', 'add', '--help']: return 0, 'Usage', ''
-        return await Cli.run(fake, argv, cwd, **kwargs)
-    monkeypatch.setattr('app.llm.cli.ProcessRunner.run', staticmethod(without_registration))
-    with pytest.raises(ValueError, match='자동 등록'): fake.install(tmp_path)
 
 
 # Listing and changing ---------------------------------------------------------

@@ -109,17 +109,3 @@ def test_original_read_allowlist_does_not_grant_directory_or_write_access(mode):
     assert '\\[1\\]' in rules[0]
     assert not any(item.startswith(('Edit(', 'Write(')) for item in argv)
     assert '--add-dir' not in argv
-
-
-def test_original_read_allowlist_merges_with_existing_connected_tools():
-    from pathlib import Path
-    from app.core.toolchain import client_arguments
-    adapter = CliAdapter('claude', 'unused')
-    adapter.original_paths = [str(Path('/attachments/sample.pdf').absolute())]
-    connected = client_arguments('claude', {'codast-context7': {'command':'fixture'}})
-    unchanged = list(connected)
-    argv = adapter.arguments('read-only', mcp_args=connected)
-    assert argv.count('--allowedTools') == 1
-    assert any(arg.startswith('Read(') for arg in argv)
-    assert 'mcp__codast-context7__query-docs' in argv
-    assert connected == unchanged

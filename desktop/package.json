@@ -30,8 +30,12 @@
       { "from": "../uv.lock", "to": "codast/uv.lock" },
       { "from": "../.python-version", "to": "codast/.python-version" }
     ],
+    "extraFiles": [
+      { "from": "../LICENSE", "to": "LICENSE.txt" },
+      { "from": "THIRD-PARTY-NOTICES.txt", "to": "THIRD-PARTY-NOTICES.txt" }
+    ],
     "electronLanguages": ["ko", "en-US"],
     "win": { "target": "dir", "signExecutable": false },
-    "nsis": { "artifactName": "CODAST-Setup-${version}.${ext}", "differentialPackage": false, "include": "installer.nsh" }
+    "nsis": { "artifactName": "CODAST-Setup-${version}.${ext}", "differentialPackage": false, "packElevateHelper": false, "include": "installer.nsh" }
   }
 }

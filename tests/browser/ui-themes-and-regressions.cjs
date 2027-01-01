@@ -160,7 +160,7 @@ const { chromium } = require('playwright');
         catalog_version: 1,
         clients: { codex: { state: 'installed', auth: 'ready' }, claude: { state: 'installed', auth: 'ready' } },
         tools: [
-          { id: 'superpowers', name: 'superpowers', default: true, kind: 'plugin', description: '공통 개발 스킬', url: 'https://example.invalid', clients: { codex: { state: 'installed', versions: ['1.4.2'], connection: 'not_required', guide: '연결 완료' }, claude: { state: 'installed', versions: ['1.4.2'], connection: 'not_required', guide: '연결 완료' } } },
+          { id: 'github', name: 'GitHub', description: '저장소, 이슈와 PR 연결', url: 'https://example.invalid', clients: { codex: { state: 'installed', versions: ['1.4.2'], connection: 'not_required', guide: '연결 완료' }, claude: { state: 'installed', versions: ['1.4.2'], connection: 'not_required', guide: '연결 완료' } } },
         ],
         errors: [],
       },
@@ -266,7 +266,7 @@ const { chromium } = require('playwright');
     await page.locator('#plugin-tab-codex').click();
     await page.locator('#hub-tab-tools').click();
     await page.waitForURL('**/#plugins/tools');
-    await page.locator('#toolchain-panel .tool-account').nth(2).waitFor({ state: 'visible' });
+    await page.locator('#toolchain-panel .tool-account').nth(1).waitFor({ state: 'visible' });
     assert.equal(await page.locator('#hub-tab-tools').getAttribute('aria-selected'), 'true');
     assert.equal(await page.locator('#hub-tab-plugins').getAttribute('aria-selected'), 'false');
     if (shotDir) {

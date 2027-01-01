@@ -213,7 +213,7 @@ class Materials:
 
     def _link(self, project, report, text):
         """Point the text's picture references at their checked files; never recreate a missing one."""
-        # ponytail: one absolute path per link; name the folder once if long scans reach the context limit.
+        # One absolute path per link; name the folder once if long scans reach the context limit.
         used = []
         for asset in report.get('assets', []):
             reference = f'](asset:{asset["id"]}.png)'

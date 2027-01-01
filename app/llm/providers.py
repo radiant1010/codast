@@ -48,7 +48,7 @@ class Provider:
     auth, arguments, is_progress, metrics, show and parse."""
     id = name = subscription_label = cli_label = command = install_command = ''
     aliases = ()
-    # native_threads, mcp_injection, ultracode, task_plan, workspace_temp_delivery
+    # native_threads, ultracode, task_plan, workspace_temp_delivery
     capabilities = frozenset()
     event_key = 'type'
     # False when a run asked not to persist its session cannot be resumed afterwards.
@@ -81,7 +81,7 @@ class CodexProvider(Provider):
     name = 'Codex'
     subscription_label, cli_label = 'ChatGPT 구독', 'Codex CLI'
     install_command = 'irm https://chatgpt.com/codex/install.ps1 | iex'
-    capabilities = frozenset({'native_threads', 'mcp_injection', 'workspace_temp_delivery'})
+    capabilities = frozenset({'native_threads', 'workspace_temp_delivery'})
 
     def install_locations(self):
         local = os.environ.get('LOCALAPPDATA')
@@ -93,12 +93,12 @@ class CodexProvider(Provider):
         status, _, _ = await run('login', 'status')
         return 'ready' if status == 0 else 'check_required'
 
-    def arguments(self, run, mode, session, mcp_args):
+    def arguments(self, run, mode, session):
         # Global config applies to both new and resumed exec sessions.
         args = [run.path, '-c', 'approval_policy="never"', '-c', f'sandbox_mode="{mode}"']
         if run.reasoning_effort:
             args += ['-c', f'model_reasoning_effort="{run.reasoning_effort}"']
-        args += (mcp_args or []) + ['exec']
+        args.append('exec')
         if session:
             args += ['resume', session]
         if run.model:
@@ -184,7 +184,7 @@ class ClaudeProvider(Provider):
     name = 'Claude'
     subscription_label, cli_label = 'Claude 구독', 'Claude Code'
     install_command = 'irm https://claude.ai/install.ps1 | iex'
-    capabilities = frozenset({'native_threads', 'mcp_injection', 'ultracode', 'task_plan'})
+    capabilities = frozenset({'native_threads', 'ultracode', 'task_plan'})
     always_resumable = False
 
     def install_locations(self):
@@ -221,15 +221,11 @@ class ClaudeProvider(Provider):
             return 'check_required'
         return 'ready' if logged_in is True and status == 0 else 'unknown'
 
-    def arguments(self, run, mode, session, mcp_args):
+    def arguments(self, run, mode, session):
         args = [run.path, '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode',
                 'plan' if mode == 'read-only' else 'acceptEdits']
-        mcp_args = list(mcp_args or [])
         read_rules = [self._read_rule(original) for original in run.original_paths]
-        if read_rules and '--allowedTools' in mcp_args:
-            position = mcp_args.index('--allowedTools') + 1
-            mcp_args[position:position] = read_rules
-        elif read_rules:
+        if read_rules:
             args += ['--allowedTools', *read_rules]
         if session:
             args += ['--resume', session]
@@ -239,7 +235,7 @@ class ClaudeProvider(Provider):
             args += ['--model', run.model]
         if run.reasoning_effort:
             args += ['--effort', run.reasoning_effort]
-        return args + mcp_args + ['--settings', json.dumps({'ultracode': run.ultracode is True})]
+        return args + ['--settings', json.dumps({'ultracode': run.ultracode is True})]
 
     @staticmethod
     def _read_rule(original):
@@ -394,7 +390,7 @@ class AntigravityProvider(Provider):
         status, _, _ = await run('login', '--status')
         return {0: 'ready', 1: 'check_required'}.get(status, 'unknown')
 
-    def arguments(self, run, mode, session, mcp_args):
+    def arguments(self, run, mode, session):
         # The request goes through stdin: a full context exceeds the Windows command line and would show in process lists.
         args = [run.path, '--input-format', 'stream-json', '--output-format', 'stream-json',
                 '--mode', 'plan' if mode == 'read-only' else 'accept-edits']

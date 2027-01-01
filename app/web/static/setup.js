@@ -76,7 +76,7 @@
   advanced.append(el('summary','고급 경로 및 수동 설정'),pathField,el('p','자동 검색은 PATH와 기본 설치 위치를 확인하며, 직접 입력한 경로는 연결 확인 버튼으로 저장합니다.','hint'),controls,commands);
   dialog.append(head,el('p','사용 중인 구독의 CLI를 하나만 연결해도 작업을 시작할 수 있습니다. 로그인 정보는 각 CLI가 보관합니다.','hint'),
     cards,status,install,actions,advanced,projectStep);
-  dialog.append(button('기본 도구 설치와 연결 안내',()=>{dialog.close();window.settingsPage.open('tools');}));
+  dialog.append(button('기본 도구와 연결 안내',()=>{dialog.close();window.settingsPage.open('tools');}));
   renderConnection();
   document.body.append(dialog);
   let state=null;
