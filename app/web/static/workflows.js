@@ -77,7 +77,8 @@
     if(location.hash!=='#workflows')returnHash=location.hash||'#dashboard';
     if(location.hash==='#workflows')void enterStudio();else location.hash='#workflows';
   });
-  const bar=el('div',undefined,'workflow-launch');bar.append(launch);$('send').before(bar);
+  launch.classList.replace('action-icon','button-with-icon');launch.append(el('span','워크플로','wf-launch-label'));
+  const bar=el('div',undefined,'workflow-launch');bar.append(launch);$('text').before(bar);
   const menu=button('워크플로',()=>launch.click());menu.setAttribute('aria-label','워크플로 관리');document.querySelector('.workspace-menu').append(menu);
   function connectionSetup(suggested){
     body.replaceChildren();const form=el('form',undefined,'modal-form'),path=el('input',undefined,'form-control'),mode=select(['create','connect'],'create');

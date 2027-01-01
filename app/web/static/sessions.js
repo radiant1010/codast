@@ -311,12 +311,43 @@
   const options=$('composer').querySelector('.composer-options');options.hidden=true;
   const entry=el('div',undefined,'command-entry'),toolbar=el('div',undefined,'composer-toolbar');toolbar.id='composer-toolbar';
   $('text').before(entry);toolbar.append(picker,$('send'));entry.append($('text'),toolbar);
-  // One permission control: beside the input in chats, moved into the settings form while that page is open.
-  const mode=$('mode'),modeLabel=$('settings-panel').querySelector('label[for="mode"]'),modeHome=()=>toolbar.insertBefore(mode,$('send'));
+  const sendBtn=$('send');sendBtn.append(el('span','보내기','send-label'));
+  // One permission control: pill toggle in chats synced to #mode; native select moves into settings when open.
+  const mode=$('mode'),modeLabel=$('settings-panel').querySelector('label[for="mode"]'),modeHome=()=>toolbar.insertBefore(mode,sendBtn);
+  const modeToggle=el('div',undefined,'mode-segmented');modeToggle.setAttribute('role','group');modeToggle.setAttribute('aria-label','실행 권한 선택');
+  const modeButtons=[['read-only','읽기 전용'],['workspace-write','수정 허용']].map(([val,text])=>{
+    const b=button(text,()=>{if(mode.value===val)return;mode.value=val;mode.dispatchEvent(new Event('change',{bubbles:true}));},'mode-seg-btn');
+    b.dataset.modeValue=val;modeToggle.append(b);return b;
+  });
+  const syncModeToggle=()=>{for(const b of modeButtons)b.setAttribute('aria-pressed',String(mode.value===b.dataset.modeValue));};
+  window.syncModeToggle=syncModeToggle;
+  toolbar.insertBefore(modeToggle,sendBtn);
   mode.setAttribute('aria-label','실행 권한');mode.title='다음 요청부터 적용됩니다. 파일 읽기만 허용은 파일을 읽고 답변이나 계획만 작성하며, Claude는 계획 모드로 실행합니다. 코드 수정 허용은 작업 폴더의 파일을 수정할 수 있습니다.';
-  modeHome();mode.addEventListener('change',()=>notice('실행 권한: '+mode.selectedOptions[0].textContent+'. 다음 요청부터 적용됩니다.'));
+  modeHome();syncModeToggle();
+  mode.addEventListener('change',()=>{syncModeToggle();notice('실행 권한: '+mode.selectedOptions[0].textContent+'. 다음 요청부터 적용됩니다.');});
   $('settings-panel').addEventListener('settings-open',()=>modeLabel.after(mode));
-  window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#settings'))modeHome();});
+  window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#settings')){modeHome();syncModeToggle();}});
+  const overflowWrap=el('div',undefined,'attachment-overflow-wrap');overflowWrap.hidden=true;
+  const overflowBtn=button('',()=>{
+    const expanded=entry.classList.toggle('is-chips-expanded');
+    overflowBtn.setAttribute('aria-expanded',String(expanded));
+    syncChipOverflow();
+  },'attachment-overflow-btn');
+  overflowBtn.id='attachment-overflow-btn';overflowBtn.setAttribute('aria-expanded','false');
+  overflowWrap.append(overflowBtn);
+  function syncChipOverflow(){
+    const chips=$('attachment-chips'),count=chips?.children.length||0,expanded=entry.classList.contains('is-chips-expanded');
+    if(count<=2){entry.classList.remove('is-chips-expanded');overflowWrap.hidden=true;overflowBtn.setAttribute('aria-expanded','false');return;}
+    overflowWrap.hidden=false;
+    overflowBtn.textContent=expanded?'접기':'첨부 '+count+'개 …';
+    overflowBtn.title=expanded?'첨부 목록 한 줄로 접기':'첨부된 '+count+'개 파일 모두 보기';
+  }
+  window.addEventListener('load',()=>{
+    const chips=$('attachment-chips');if(!chips)return;
+    chips.after(overflowWrap);
+    new MutationObserver(syncChipOverflow).observe(chips,{childList:true});
+    syncChipOverflow();
+  });
   $('text').placeholder='선택한 에이전트에게 메시지를 보내세요. Ctrl+Enter로 전송';$('text').rows=2;$('text').setAttribute('aria-label','요청 내용');
   // Grow with the draft, including restored text and wrapping after width changes.
   const input=$('text');let resizeFrame=0,lastInputWidth=0;

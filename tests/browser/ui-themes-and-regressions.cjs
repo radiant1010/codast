@@ -283,10 +283,20 @@ const { chromium } = require('playwright');
     const afterSettings = await page.locator('#messages').evaluate((node) => node.scrollTop);
     assert.equal(afterSettings, savedScroll, 'scroll lost after settings round-trip');
 
-    // 3. Verify 480x500 small viewport with 10 attachments + 60-line draft keeps #messages >= 90px.
+    // 3. Verify Option 3 permission pill toggle, attachment ellipsis overflow, and 480x500 height >= 90px.
+    await page.locator('.mode-segmented').getByRole('button', { name: '수정 허용', exact: true }).click();
+    assert.equal(await page.locator('#mode').inputValue(), 'workspace-write');
+    await page.locator('.mode-segmented').getByRole('button', { name: '읽기 전용', exact: true }).click();
+    assert.equal(await page.locator('#mode').inputValue(), 'read-only');
     await page.fill('#text', '작성 중인 긴 초안 내용입니다.\n'.repeat(60));
     await page.evaluate((ids) => window.materialGuard.restore('harness', ids), materials.map((m) => m.id));
     await page.locator('#attachment-chips .attachment-chip').nth(9).waitFor();
+    await page.locator('#attachment-overflow-btn').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#attachment-overflow-btn').textContent(), '첨부 10개 …');
+    await page.locator('#attachment-overflow-btn').click();
+    assert.equal(await page.locator('#attachment-overflow-btn').textContent(), '접기');
+    await page.locator('#attachment-overflow-btn').click();
+    assert.equal(await page.locator('#attachment-overflow-btn').textContent(), '첨부 10개 …');
     await page.setViewportSize({ width: 480, height: 500 });
     await page.waitForTimeout(150);
     const metrics = await page.evaluate(() => {

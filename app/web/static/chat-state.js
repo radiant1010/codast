@@ -65,7 +65,7 @@
       if(!agents.includes(state.client)){state.client=agents.includes(defaults.client)?defaults.client:'codex';state.model=null;state.reasoning_effort=null;state.ultracode=null;}
       p.chats[id(name,task)]=state;persist();
       $('text').value=state.text;$('task-name').value=task||'';$('client').value=state.client;
-      $('cwd').value=state.cwd;$('mode').value=state.mode;$('fresh').checked=state.fresh;$('action').value='run';
+      $('cwd').value=state.cwd;$('mode').value=state.mode;window.syncModeToggle?.();$('fresh').checked=state.fresh;$('action').value='run';
       offset=state.offset;
       window.materialGuard?.restore(name,state.material_ids||[]);
       window.loadModelChoices?.(state.model,state.reasoning_effort,state.ultracode);
