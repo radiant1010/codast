@@ -20,7 +20,7 @@ function sessionWorkspaceRows(chats,items,metrics,runs,describeWork){
 }
 function sessionGroup(row){return row.tone==='running'?'running':['attention','paused','blocked','unknown','cancelled'].includes(row.tone)?'attention':row.tone==='done'?'done':row.status==='대기 중'?'idle':'new';}
 function sessionPriority(row){return sessionGroup(row)==='running'?0:sessionGroup(row)==='attention'?1:2;}
-const aiName=client=>({codex:'Codex',claude:'Claude',mock:'테스트 AI'})[client]||client;
+const aiName=client=>({codex:'Codex',claude:'Claude',antigravity:'Antigravity',mock:'테스트 AI'})[client]||client;
 /* Context window share per AI; unknown stays '—' and AIs are never summed. */
 function contextPercent(metric){const used=metric.context_usage?.used_tokens,size=metric.context_usage?.window_tokens;if(!Number.isSafeInteger(used)||used<0||!Number.isSafeInteger(size)||size<=0)return '—';const value=Math.round(used/size*100);return used>0&&value===0?'<1%':value+'%';}
 function contextSummary(metrics){return metrics.length?metrics.length===1?contextPercent(metrics[0]):metrics.map(metric=>aiName(metric.client)+' '+contextPercent(metric)).join(' / '):'—';}

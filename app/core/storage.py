@@ -24,7 +24,7 @@ class Storage:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 14:
+            if version > 15:
                 raise ValueError("현재 앱보다 새로운 DB 버전입니다.")
             db.execute("PRAGMA journal_mode=WAL")
             if version == 0:
@@ -229,6 +229,25 @@ class Storage:
                         PRIMARY KEY(project,kind,digest), UNIQUE(project,kind,serial)
                     );
                     PRAGMA user_version=14;
+                    COMMIT;
+                """)
+
+            if version < 15:
+                # SQLite cannot widen a CHECK in place; move the saved choice into a table that allows antigravity.
+                db.executescript("""
+                    BEGIN IMMEDIATE;
+                    CREATE TABLE onboarding_state_v15 (
+                        id INTEGER PRIMARY KEY CHECK(id=1),
+                        status TEXT NOT NULL CHECK(status IN ('in_progress','deferred','completed')),
+                        project TEXT,
+                        client TEXT CHECK(client IN ('codex','claude','antigravity')),
+                        step TEXT NOT NULL CHECK(step IN ('project','client','authentication','complete')),
+                        updated_at TEXT NOT NULL
+                    );
+                    INSERT INTO onboarding_state_v15 SELECT id,status,project,client,step,updated_at FROM onboarding_state;
+                    DROP TABLE onboarding_state;
+                    ALTER TABLE onboarding_state_v15 RENAME TO onboarding_state;
+                    PRAGMA user_version=15;
                     COMMIT;
                 """)
 

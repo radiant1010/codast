@@ -2,17 +2,18 @@
 import asyncio
 from datetime import datetime, timezone
 from app.llm.cli import probe, executable
+from app.llm.providers import CLI_CLIENTS, PROVIDERS
 
 
 def login_instructions(client, configured):
     path = executable(client, configured)
     return {'client': client, 'state': 'user_action_required',
-            'argv': [path, 'login'] if client == 'codex' else [path, 'auth', 'login'],
+            'argv': PROVIDERS[client].login_argv(path),
             'recheck': '/api/clients', 'credentials_stored_by': 'native_cli'}
 
 
 async def check_connections(harness, environment, codex_status):
-    clients = await asyncio.gather(*(probe(c, harness.storage.client_path(c)) for c in ('codex', 'claude')))
+    clients = await asyncio.gather(*(probe(c, harness.storage.client_path(c)) for c in CLI_CLIENTS))
     projects = []
     for name in harness.projects.list():
         # ProjectManager lists names; resolve through its policy before querying tools.

@@ -75,7 +75,7 @@ class Orchestrator:
         self.storage.save_rulebook_settings(name, settings.model_dump())
         return {'saved': True}
 
-    def prepare(self, name, command, request_id=None, reply_to=None, extra_context=None, include_history=True, parallel_scope=None, workflow_id=None, work_item_id=None, work_item_revision=None):
+    def prepare(self, name, command, request_id=None, reply_to=None, extra_context=None, include_history=True, parallel_scope=None, workflow_id=None, work_item_id=None, work_item_revision=None, persist_session=True):
         root = self.projects.select(name)
         cwd = self.policy.file_path(root, command.cwd)
         if not cwd.is_dir():
@@ -95,6 +95,7 @@ class Orchestrator:
             adapter.model = command.model
             adapter.reasoning_effort = command.reasoning_effort
             adapter.ultracode = command.ultracode
+            adapter.persist_session = persist_session
         chat = self.storage.resolve_chat(name, command.task, command.chat_id)
         command = command.model_copy(update={'task': chat['task'], 'chat_id': chat['id']})
         context = self.context.build(command, rules, selected)
@@ -167,7 +168,7 @@ class Orchestrator:
                 adapter.on_event = lambda kind, text: self.storage.append_event(run_id, kind, text)
                 adapter.on_metrics = record_metrics
                 adapter.on_progress = record_progress
-                if command.client == 'codex':
+                if 'workspace_temp_delivery' in adapter.provider.capabilities:
                     with self.materials.original_delivery(name, command.material_ids, context, cwd) as delivered:
                         result = await adapter.execute(delivered.model_dump_json(), str(cwd), command.mode, session)
                 else:
@@ -185,7 +186,7 @@ class Orchestrator:
                 metadata['termination_reason'] = 'timeout'
             self.storage.finish_run(run_id, "failed", error=str(exc), metadata=metadata)
             raise
-        native_session = result.session_id or session
+        native_session = (result.session_id or session) if command.client == 'mock' or adapter.resumable else None
         self.storage.save_session(name, command.task, command.client, str(cwd), command.mode, native_session, chat_id=command.chat_id)
         metadata.update(session_id=native_session, usage=result.usage, execution_model=result.execution_model,
                         context_usage=result.context_usage, elapsed_seconds=round(time.monotonic()-started, 2))
@@ -204,10 +205,10 @@ class Orchestrator:
         finally:
             self.active.pop(run_id, None)
 
-    def submit(self, name, command, request_id=None, reply_to=None, extra_context=None, include_history=True, parallel_scope=None, workflow_id=None, work_item_id=None, work_item_revision=None):
+    def submit(self, name, command, request_id=None, reply_to=None, extra_context=None, include_history=True, parallel_scope=None, workflow_id=None, work_item_id=None, work_item_revision=None, persist_session=True):
         try:
             prepared = self.prepare(name, command, request_id, reply_to=reply_to, extra_context=extra_context, include_history=include_history, parallel_scope=parallel_scope, workflow_id=workflow_id,
-                                    work_item_id=work_item_id, work_item_revision=work_item_revision)
+                                    work_item_id=work_item_id, work_item_revision=work_item_revision, persist_session=persist_session)
         except ExistingRun as prior:
             return prior.run_id
         run_id = prepared[0]

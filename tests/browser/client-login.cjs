@@ -36,7 +36,7 @@ const {chromium}=require('playwright');
     '/api/projects/sample/workspace':{path:'C:/fixture/sample'},
     '/api/projects/sample/tasks':{tasks:[{task:'fixture',id:'a'.repeat(32),count:0,status:'active'}]},
     '/api/projects/sample/environment':{git:{state:'available',branch:'test'},ports:{values:[]},docker:{state:'available',containers:[]}},
-    '/api/projects/sample/messages':{messages:[]},'/api/projects/sample/runs':{runs:[]},'/api/projects/sample/questions':{messages:[]},
+    '/api/projects/sample/work-items':{items:[]},'/api/projects/sample/messages':{messages:[]},'/api/projects/sample/runs':{runs:[]},'/api/projects/sample/questions':{messages:[]},
     '/api/projects/sample/rules':{rules:[]},'/api/projects/sample/materials':{materials:[]},
     '/api/projects/sample/guard':{level:'strong',privacy_mode:'replace',fields:[]},
    };
@@ -45,6 +45,8 @@ const {chromium}=require('playwright');
   await page.goto('http://harness.test/');
   await page.locator('#startup-loading').waitFor({state:'hidden'});
   const notice=page.locator('#client-auth-notice'),refresh=page.getByRole('button',{name:'로그인 상태 다시 확인',exact:true});
+  const show=hash=>page.evaluate(value=>{location.hash=value;},hash);
+  await show('#dashboard/summary');
   await page.getByRole('button',{name:'Claude 로그인',exact:true}).waitFor();
   assert.equal(posts,0);assert.equal(await page.locator('#login-codex').count(),0);
   assert.equal(await page.locator('#onboarding-dialog').isVisible(),false);
@@ -53,8 +55,9 @@ const {chromium}=require('playwright');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'login-claude');
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'로그인 상태 다시 확인');
-  await page.locator('#task-list .task').first().click();
+  await show('#chat/'+'a'.repeat(32));await page.locator('#text').waitFor({state:'visible'});
   await page.locator('#text').fill('인증 중에도 유지할 초안');
+  await show('#dashboard/summary');await notice.waitFor();
   fs.mkdirSync('docs/internal/screenshots',{recursive:true});
   for(const width of [1200,640]){
    await page.setViewportSize({width,height:900});
@@ -95,13 +98,15 @@ const {chromium}=require('playwright');
   await page.waitForFunction(()=>document.querySelector('#client-auth-notice').textContent.includes('서버에 다시 연결되면'));
   offline=false;rows[0].auth='ready';rows[1].auth='unknown';rows[1].login={state:'idle',message:''};
   await page.clock.runFor(30001);
-  await notice.getByRole('button',{name:'연결 설정',exact:true}).waitFor();
-  assert.equal(await page.locator('#login-claude').count(),0);
+  await page.waitForFunction(()=>document.querySelector('#client-auth-notice').textContent.includes('로그인 상태를 확인하지 못했습니다'));
+  assert.equal(await page.locator('#login-claude').isEnabled(),true,'an unconfirmed sign-in can be renewed');
+  rows[1].state='missing';await refresh.click();
   await notice.getByRole('button',{name:'연결 설정',exact:true}).click();
   await page.getByRole('dialog',{name:'최초 연결 설정'}).waitFor();
   const dialog=page.locator('#onboarding-dialog');
   assert.equal(await dialog.getByRole('button',{name:'로그인',exact:true}).isVisible(),false);
-  rows[1].auth='check_required';
+  rows[1].state='installed';rows[1].auth='check_required';
+  await dialog.getByText('고급 경로 및 수동 설정',{exact:true}).click();
   await dialog.getByRole('button',{name:'경로 저장 및 연결 확인',exact:true}).click();
   await dialog.getByRole('button',{name:'로그인',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#onboarding-dialog [role=status]').textContent.includes('인증을 완료하세요'));

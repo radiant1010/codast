@@ -105,3 +105,7 @@ test('elapsed labels do not invent time when timestamps are unavailable',()=>{
   assert.equal(workItemElapsed('2026-10-30T01:05:00Z',now),'방금');
   assert.equal(workItemElapsed('invalid',now),'');
 });
+
+test('Antigravity runs carry their own name',()=>{
+  assert.equal(workItemView({status:'review',active_runs:[],runs:[{adapter:'antigravity',status:'completed',metadata:{}}]}).ai,'최근 Antigravity');
+});

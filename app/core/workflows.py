@@ -293,7 +293,7 @@ class Workflows:
             state['status'] = 'running'
             self.save(root, catalog, state)
             try:
-                self.harness.submit(name, command, request_id=request_id, extra_context=parts, include_history=False, workflow_id=identity)
+                self.harness.submit(name, command, request_id=request_id, extra_context=parts, include_history=False, workflow_id=identity, persist_session=False)
                 task = self.harness.active.get(run_id)
                 if task:
                     task.add_done_callback(lambda _: self.capture(name, connection_id, identity))

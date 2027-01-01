@@ -22,7 +22,7 @@ const fs=require('node:fs');
     await screen.getByRole('heading',{name:'입력 예외 조사',exact:true}).waitFor();
     assert.equal(await screen.locator('.work-item-flow [aria-current=step]').getAttribute('data-step'),'problem');
     await screen.getByRole('heading',{name:'AI가 맡은 일',exact:true}).waitFor();
-    assert.deepEqual(await screen.getByLabel('실행할 AI').locator('option').allTextContents(),['Codex','Claude']);
+    assert.deepEqual(await screen.getByLabel('실행할 AI').locator('option').allTextContents(),['Codex','Claude','Antigravity']);
     const detailHash=new URL(page.url()).hash;
     await page.reload();await page.locator('#startup-loading').waitFor({state:'hidden'});
     await screen.getByRole('heading',{name:'입력 예외 조사',exact:true}).waitFor();assert.equal(new URL(page.url()).hash,detailHash);

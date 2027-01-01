@@ -4,6 +4,8 @@ from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 PROJECT_NAME_PATTERN = r"^[a-zA-Z0-9가-힣ㄱ-ㅣ\u1100-\u11ff][a-zA-Z0-9가-힣ㄱ-ㅣ\u1100-\u11ff_-]{0,63}$"
 
+CliClient = Literal['codex', 'claude', 'antigravity']
+
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -18,7 +20,7 @@ class WorkspaceRegister(ProjectCreate):
 
 
 class ExecutionSettings(StrictModel):
-    client: Literal['mock', 'codex', 'claude'] = 'mock'
+    client: Literal['mock'] | CliClient = 'mock'
     model: str | None = Field(default=None, min_length=1, max_length=200, pattern=r'^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$')
     reasoning_effort: Literal['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] | None = None
     ultracode: bool | None = None
@@ -27,10 +29,10 @@ class ExecutionSettings(StrictModel):
     def validate_reasoning(self):
         if self.client != 'claude' and self.ultracode is not None:
             raise ValueError('Ultracode는 Claude 전용 설정입니다.')
-        if self.client == 'claude' and self.reasoning_effort in ('none', 'minimal', 'ultra'):
-            raise ValueError('Claude가 지원하지 않는 추론 강도입니다.')
+        if self.client in ('claude', 'antigravity') and self.reasoning_effort in ('none', 'minimal', 'ultra'):
+            raise ValueError(('Claude' if self.client == 'claude' else 'Antigravity') + '가 지원하지 않는 추론 강도입니다.')
         if self.client == 'mock' and self.reasoning_effort is not None:
-            raise ValueError('추론 강도는 Codex 또는 Claude에서 설정하세요.')
+            raise ValueError('추론 강도는 Codex, Claude 또는 Antigravity에서 설정하세요.')
         return self
 
 
@@ -130,7 +132,7 @@ class ClientConfig(StrictModel):
 
 class OnboardingSelection(StrictModel):
     project: str | None = Field(default=None, pattern=PROJECT_NAME_PATTERN)
-    client: Literal['codex', 'claude'] | None = None
+    client: CliClient | None = None
     deferred: bool = False
 
 

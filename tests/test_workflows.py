@@ -445,3 +445,29 @@ def test_questions_of_a_workflow_are_answered_in_the_workflow(flow):
     with pytest.raises(FileExistsError, match='해당 작업의 질문'): workflows.reply('sample', legacy, '답', uuid4().hex)
     app.state.document_vault.binding_path('sample').unlink()
     with pytest.raises(FileExistsError, match='연결을 확인'): workflows.reply('sample', legacy, '답', uuid4().hex)
+
+
+@pytest.mark.parametrize('agent,resumable', [('claude', False), ('codex', True)])
+def test_workflow_runs_ask_claude_to_keep_no_session_but_chats_keep_theirs(flow, monkeypatch, agent, resumable):
+    client, app, url, cid, s, _, _ = flow
+    kept = []
+    async def execute(self, context, cwd, mode, session=None):
+        kept.append(self.persist_session)
+        return AgentResult(adapter=self.client, output='결과', session_id='native-session')
+    monkeypatch.setattr('app.llm.cli.CliAdapter.execute', execute)
+    change(flow, s, 'run', instruction='분석', client=agent)
+    attempt = wait(flow)['steps'][0]['attempts'][0]
+    run = client.get('/api/projects/sample/runs/'+attempt['run_id']).json()
+    def saved(record):
+        command = record['command']
+        return app.state.harness.storage.session('sample', command['task'], agent, str(app.state.harness.projects.select('sample')), 'read-only', chat_id=record['chat_id'])
+    assert kept == [False]
+    assert (saved(run) == 'native-session') is resumable and (run['metadata']['session_id'] == 'native-session') is resumable
+
+    reply = client.post('/api/projects/sample/chat', json={'text': '질문', 'task': '대화', 'action': 'run', 'client': agent, 'fresh': True}).json()
+    for _ in range(100):
+        run = client.get('/api/projects/sample/runs/'+reply['run_id']).json()
+        if run['status'] != 'running':
+            break
+        time.sleep(.01)
+    assert kept == [False, True] and saved(run) == 'native-session'

@@ -30,7 +30,7 @@ def test_connection_check_does_not_execute_or_register(tmp_path, monkeypatch):
     app.state.codex_status.read = lambda _: {'state': 'unavailable'}
     with TestClient(app) as c:
         result = c.post('/api/connections/check').json()
-        assert len(result['attention']) == 2
+        assert len(result['attention']) == 3
         assert result['configuration_changed'] is False and result['execution'] == 'not_started'
         assert c.get('/api/projects').json() == {'projects': [], 'names': {}}
         assert app.state.harness.active == {}

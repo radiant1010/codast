@@ -173,3 +173,20 @@ test('Codex does not validate or retain a hidden Claude preference',async()=>{
   assert.doesNotThrow(ui.settings.validateExecutionSettings);
   assert.equal(ui.settings.selectedReasoningSettings().ultracode,null);
 });
+
+test('Antigravity offers its own efforts on the CLI default model without asking the server for a list',async()=>{
+  const ui=screen(async path=>assert.fail('unexpected request '+path));
+  ui.nodes.client.value='antigravity';await ui.settings.loadModelChoices(null,'high');
+  assert.equal(ui.nodes['execution-summary'].textContent,'Antigravity / CLI 기본 모델');
+  assert.match(ui.nodes['execution-hint'].textContent,/Antigravity CLI/);
+  assert.deepEqual(ui.nodes['reasoning-effort'].options.filter(o=>!o.disabled).map(o=>o.value),['','low','medium','high','xhigh','max']);
+  assert.equal(ui.settings.selectedReasoningSettings().reasoning_effort,'high');
+  assert.doesNotThrow(()=>ui.settings.validateExecutionSettings());
+  await ui.settings.loadModelChoices('gemini-saved');assert.equal(ui.settings.selectedConfiguredModel(),'gemini-saved');
+});
+
+for(const [command,matches] of [['/agy 요청',true],['/antigravity 요청',true],['/claude 요청',false]])test(command+' uses the Antigravity settings only when it names Antigravity',async()=>{
+  const ui=screen(async()=>({models:[]}));
+  ui.nodes.client.value='antigravity';await ui.settings.loadModelChoices('gemini-saved');ui.nodes.text.value=command;
+  assert.equal(ui.settings.selectedExecutionModel(),matches?'gemini-saved':null);
+});

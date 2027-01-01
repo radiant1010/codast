@@ -10,6 +10,7 @@ from app.core.storage import now
 from app.models.schemas import WorkspaceRegister, RulebookSettings
 from app.models.schemas import ChatRequest, ChatCreate, Command, TaskUpdate, ClientConfig, RouteRequest
 from app.llm.cli import probe, executable
+from app.llm.providers import CLI_CLIENTS, PROVIDERS
 from app.models.schemas import ProjectCreate, Command, FileWrite, AgentResult, ProjectSettings, MessageCreate, MessageMove
 
 router = APIRouter(prefix="/api")
@@ -42,7 +43,7 @@ def codex_threads(name: str, request: Request, cursor: str | None = Query(None, 
 
 def thread_provider(client):
     from app.core import native_threads, claude_threads
-    if client not in ('codex', 'claude'):
+    if client not in PROVIDERS or 'native_threads' not in PROVIDERS[client].capabilities:
         raise ValueError('지원하지 않는 에이전트입니다.')
     return native_threads if client == 'codex' else claude_threads
 
@@ -111,13 +112,13 @@ def claude_status(request: Request):
 async def clients(request: Request):
     import asyncio
     s = service(request)
-    rows = await asyncio.gather(*(probe(client, s.storage.client_path(client)) for client in ('codex','claude')))
+    rows = await asyncio.gather(*(probe(client, s.storage.client_path(client)) for client in CLI_CLIENTS))
     return {'clients': [{**row, 'login': request.app.state.client_login.view(row['client'])} for row in rows]}
 
 
 @router.post('/clients/{client}/login')
 async def login_client(client: str, request: Request):
-    if client not in ('codex', 'claude'):
+    if client not in PROVIDERS:
         raise ValueError('지원하지 않는 클라이언트입니다.')
     return request.app.state.client_login.start(client, service(request).storage.client_path(client))
 
@@ -142,7 +143,7 @@ def client_login_instructions(client: str, request: Request):
 
 @router.post('/clients/{client}/executable-picker')
 async def pick_client_executable(client: str, request: Request):
-    if client not in ('codex', 'claude'):
+    if client not in PROVIDERS:
         raise ValueError('지원하지 않는 클라이언트입니다.')
     path = await request.app.state.folder_picker.pick(executable=True)
     # Selection alone does not change settings or execute the chosen file.
@@ -151,7 +152,7 @@ async def pick_client_executable(client: str, request: Request):
 
 @router.put('/clients/{client}')
 def configure_client(client: str, body: ClientConfig, request: Request):
-    if client not in ('codex','claude'):
+    if client not in PROVIDERS:
         raise ValueError('지원하지 않는 클라이언트입니다.')
     path = executable(client, body.path) if body.path else ''
     service(request).storage.save_client_path(client, path)

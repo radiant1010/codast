@@ -98,7 +98,7 @@ def storage(tmp_path):
 
 
 def test_a_database_from_a_newer_app_is_not_opened(storage):
-    with storage.connect() as db: db.execute('PRAGMA user_version=15')
+    with storage.connect() as db: db.execute('PRAGMA user_version=16')
     with pytest.raises(ValueError, match='새로운 DB'): Storage(storage.path)
 
 

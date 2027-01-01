@@ -54,7 +54,8 @@
         paths:defaults.context_paths||[],fresh:false,action:'run',offset:0,scroll:0,...saved};
       if(Object.keys(saved).length){state.reasoning_effort=saved.reasoning_effort??null;state.ultracode=saved.ultracode??null;}
       if(state.client!=='claude')state.ultracode=null;
-      if(!['codex','claude'].includes(state.client)){state.client=['codex','claude'].includes(defaults.client)?defaults.client:'codex';state.model=null;state.reasoning_effort=null;state.ultracode=null;}
+      const agents=['codex','claude','antigravity'];
+      if(!agents.includes(state.client)){state.client=agents.includes(defaults.client)?defaults.client:'codex';state.model=null;state.reasoning_effort=null;state.ultracode=null;}
       p.chats[id(name,task)]=state;persist();
       $('text').value=state.text;$('task-name').value=task||'';$('client').value=state.client;
       $('cwd').value=state.cwd;$('mode').value=state.mode;$('fresh').checked=state.fresh;$('action').value='run';
