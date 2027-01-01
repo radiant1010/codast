@@ -67,6 +67,9 @@ connections.local.json
 # Build products and OS metadata
 /build/
 /dist/
+desktop/node_modules/
+desktop/dist/
+desktop/out/
 *.egg-info/
 .DS_Store
 Thumbs.db

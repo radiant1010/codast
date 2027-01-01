@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>CODAST</title>
+<link rel="stylesheet" href="splash.css">
+</head>
+<body>
+<header>CODAST</header>
+<ol>
+  <li data-step="check">실행 환경 확인</li>
+  <li data-step="install">Python과 패키지</li>
+  <li data-step="server">서버 시작</li>
+</ol>
+<main>
+  <div role="status"><h1 id="title">실행 환경을 확인하는 중입니다</h1><p id="detail"></p></div>
+  <p id="line"></p>
+</main>
+<footer>
+  <p class="file"><span id="elapsed"></span>로그 파일: <span id="log"></span></p>
+  <div class="actions">
+    <button type="button" data-act="cancel" data-mode="confirm">취소</button>
+    <button type="button" data-act="replace" data-mode="confirm" class="primary">종료하고 새로 시작</button>
+    <button type="button" data-act="retry" data-mode="error" class="primary">다시 시도</button>
+  </div>
+</footer>
+<script src="splash.js"></script>
+</body>
+</html>

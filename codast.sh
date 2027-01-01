@@ -73,7 +73,7 @@ case "$command" in
         ;;
     test) exec "$uv_path" run --no-sync python -m pytest -q ;;
     start)
-        printf 'CODAST: http://127.0.0.1:8765 (Ctrl+C to stop)\n'
+        printf 'CODAST: http://127.0.0.1:%s (Ctrl+C to stop)\n' "${CODAST_PORT:-8765}"
         exec "$uv_path" run --no-sync python start.py
         ;;
 esac

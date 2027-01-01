@@ -12,6 +12,19 @@ function el(tag,text,cls){
   n.className=[styles[tag],cls].filter(Boolean).join(' ');
   return n;
 }
+// Electron has no prompt(), so the desktop app asks in a page dialog. Browsers keep the native one.
+function askText(message,value=''){
+  if(!window.codastDesktop)return Promise.resolve(prompt(message,value));
+  return new Promise(resolve=>{
+    const dialog=el('dialog'),form=el('form',undefined,'modal-form'),field=el('div',undefined,'form-field'),label=el('label',message),input=el('input',undefined,'form-control'),actions=el('div',undefined,'action-row'),cancel=el('button','취소');
+    input.id='ask-text-value';input.value=value;label.htmlFor=input.id;dialog.setAttribute('aria-label',message);
+    cancel.type='button';cancel.onclick=()=>dialog.close();
+    form.onsubmit=event=>{event.preventDefault();dialog.close('ok');};
+    dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='ok'?input.value:null);};
+    field.append(label,input);actions.append(cancel,el('button','확인'));form.append(field,actions);dialog.append(form);
+    document.body.append(dialog);dialog.showModal();input.select();
+  });
+}
 // Presentation only: keep the original response on the node and in storage.
 function consoleText(value){
   const lines=String(value).split('\n'),hidden=new Set();
@@ -170,7 +183,7 @@ async function updateChatPreference(task,change){
   notice(change.archived===true?'채팅을 보관했습니다. 보관된 채팅에서 복원할 수 있습니다.':change.archived===false?'채팅을 복원했습니다.':change.pinned?'채팅을 고정했습니다.':'채팅 고정을 해제했습니다.',false,{success:true});
 }
 async function renameChat(task){
-  const answer=prompt('새 채팅 이름',task);if(answer===null)return;
+  const answer=await askText('새 채팅 이름',task);if(answer===null)return;
   const title=answer.trim();if(!title)throw Error('채팅 이름을 입력하세요.');if(title===task)return;
   if(groups.some(g=>g.task===title)||window.chatState.drafts($('project').value).includes(title))throw Error('같은 이름의 채팅이 있습니다. 다른 이름을 입력하세요.');
   const b=base(),e=epoch,name=$('project').value;window.chatState.save();

@@ -74,7 +74,7 @@
         const actions=el('div',undefined,'rulebook-folder-actions');
         const add=icon('folderPlus',f+' 하위 폴더 추가',async()=>addFolder(f));add.disabled=f.split('/').length>=3;
         actions.append(add,icon('edit',f+' 폴더 이름 변경',async()=>{
-          const next=prompt('폴더 경로 (최대 3단계, /로 구분)',f)?.trim();if(!next||next===f)return;
+          const next=(await askText('폴더 경로 (최대 3단계, /로 구분)',f))?.trim();if(!next||next===f)return;
           const affected=folders.filter(v=>v===f||v.startsWith(f+'/'));
           const moved=affected.map(v=>next+v.slice(f.length));const remaining=folders.filter(v=>!affected.includes(v));
           const candidate=[...remaining,...moved];
@@ -91,8 +91,8 @@
   }
   function parentOf(path){return path.split('/').slice(0,-1).join('/');}
   function validFolders(values){return values.length<=40&&new Set(values).size===values.length&&values.every(v=>{const parts=v.split('/');return parts.length<=3&&parts.every(p=>p.trim()===p&&p.length>0&&p.length<=80&&p!=='.'&&p!=='..'&&!p.includes('\\'))&&(!parentOf(v)||values.includes(parentOf(v)));});}
-  function addFolder(parent=''){
-    const value=prompt(parent?'하위 폴더 이름':'인덱스 폴더 이름')?.trim();if(!value)return;
+  async function addFolder(parent=''){
+    const value=(await askText(parent?'하위 폴더 이름':'인덱스 폴더 이름'))?.trim();if(!value)return;
     const path=parent?parent+'/'+value:value;
     if(value.includes('/')||!validFolders([...folders,path])){status.textContent='같은 위치에 중복된 폴더 이름을 사용할 수 없으며, 폴더는 최대 3단계까지 만들 수 있습니다.';return;}
     folders.push(path);dirty();renderTree();renderEditor();

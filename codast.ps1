@@ -1,14 +1,36 @@
 param(
-    [ValidateSet('init', 'start', 'test', 'help')]
+    [ValidateSet('init', 'setup', 'start', 'desktop', 'test', 'help')]
     [string]$Command = 'start'
 )
 
 $ErrorActionPreference = 'Stop'
 if ($Command -eq 'help') {
-    Write-Host '.\codast.cmd init   - Install packages and shared Serena/Context7 tools'
-    Write-Host '.\codast.cmd start  - Prepare packages and start CODAST (default)'
-    Write-Host '.\codast.cmd test   - Prepare packages and run Python tests'
+    Write-Host '.\codast.cmd init    - Install packages and shared Serena/Context7 tools'
+    Write-Host '.\codast.cmd start   - Prepare packages and start CODAST (default)'
+    Write-Host '.\codast.cmd desktop - Start the desktop app (needs Node.js)'
+    Write-Host '.\codast.cmd setup   - Only prepare Python and packages (used by the desktop app)'
+    Write-Host '.\codast.cmd test    - Prepare packages and run Python tests'
     exit 0
+}
+
+if ($Command -eq 'desktop') {
+    # The app prepares Python and its packages by itself; only Electron has to exist first.
+    if (-not (Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue)) {
+        [Console]::Error.WriteLine('CODAST desktop needs Node.js 22.12 or newer. Install it from https://nodejs.org and try again.')
+        exit 1
+    }
+    Push-Location -LiteralPath (Join-Path $PSScriptRoot 'desktop')
+    try {
+        $installed = Get-Item -LiteralPath 'node_modules\.package-lock.json' -Force -ErrorAction SilentlyContinue
+        if (-not $installed -or $installed.LastWriteTime -lt (Get-Item -LiteralPath 'package-lock.json').LastWriteTime) {
+            & npm.cmd ci
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+        & npm.cmd start
+        exit $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
 }
 
 Push-Location -LiteralPath $PSScriptRoot
@@ -52,6 +74,7 @@ try {
         Write-Host 'Package setup failed. Fix the error above and run the command again.'
         exit $LASTEXITCODE
     }
+    if ($Command -eq 'setup') { exit 0 }
     if ($Command -eq 'init') {
         & $uvPath run --no-sync python -m app.core.toolchain --uv $uvPath
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -62,7 +85,8 @@ try {
     if ($Command -eq 'test') {
         & $uvPath run --no-sync python -m pytest -q
     } else {
-        Write-Host 'CODAST: http://127.0.0.1:8765 (Ctrl+C to stop)'
+        $port = if ($env:CODAST_PORT) { $env:CODAST_PORT } else { '8765' }
+        Write-Host "CODAST: http://127.0.0.1:$port (Ctrl+C to stop)"
         & $uvPath run --no-sync python start.py
     }
     exit $LASTEXITCODE

@@ -44,8 +44,31 @@ sh ./codast.sh start
 | 설치와 기본 개발 도구 준비 | `.\codast.cmd init` | `sh ./codast.sh init` |
 | 실행 | `.\codast.cmd start` | `sh ./codast.sh start` |
 | Python 테스트 | `.\codast.cmd test` | `sh ./codast.sh test` |
+| 데스크톱 앱 실행 | `.\codast.cmd desktop` | 지원하지 않음 |
 
 서버가 시작되면 브라우저의 http://127.0.0.1:8765 에서 사용할 CLI를 연결하고 프로젝트를 등록할 수 있다. 실제 AI 실행에는 별도로 설치하고 로그인한 Codex, Claude Code 또는 Antigravity CLI가 필요하며, 서버는 실행한 터미널에서 `Ctrl+C`로 종료한다.
+
+기본 포트를 바꾸려면 환경변수 `CODAST_PORT`를 지정하거나 `python start.py --port 8801`처럼 실행한다.
+
+### Windows 데스크톱 앱
+
+브라우저 대신 전용 창에서 CODAST를 사용할 수 있다. 앱이 Python과 패키지 준비, 서버 시작과 종료를 함께 처리하므로 서버를 따로 실행하지 않는다. 처음 한 번은 [Node.js](https://nodejs.org) 22.12 이상이 필요하다.
+
+```powershell
+.\codast.cmd desktop
+```
+
+터미널 없이 실행하려면 실행 파일을 한 번 만든 뒤 `desktop\dist\win-unpacked\CODAST.exe`를 연다. 바로 가기를 만들거나 작업 표시줄에 고정해도 된다. 이 파일은 상위 폴더에서 CODAST 저장소를 찾으므로 저장소 밖으로 옮기지 않는다. 저장소를 업데이트해 `desktop` 폴더가 바뀌면 실행 파일도 다시 만든다.
+
+```powershell
+npm --prefix desktop ci
+npm --prefix desktop run build
+```
+
+- 첫 실행에서는 `start`와 같은 방식으로 uv, Python과 패키지를 준비하며 진행 상황을 시작 화면에 표시한다. 이후에는 `uv.lock`이 바뀌었을 때만 다시 준비한다.
+- 설치나 시작에 실패하면 원인과 로그 파일 위치를 표시하며, 문제를 해결한 뒤 **다시 시도**를 누른다. 로그는 `%APPDATA%\CODAST\logs\desktop.log`에 저장한다.
+- 같은 저장소의 서버가 이미 실행 중이면 그 서버를 종료하고 새로 시작한다. 진행 중인 작업이 있으면 먼저 확인을 받는다. 다른 프로그램이 8765 포트를 사용하면 그다음 빈 포트를 사용한다.
+- 창을 닫으면 서버도 종료한다. 테마와 작성 중인 초안은 브라우저와 따로 저장하며, 프로젝트와 채팅 기록은 함께 사용한다.
 
 ### 에이전트 연결
 
@@ -265,7 +288,7 @@ uv run --locked --env-file .env.sonar python quality_check.py
 
 커버리지는 `tests` 폴더의 테스트 개수가 아니라 `app`의 Python 코드가 실제 실행된 정도를 측정한다. 실행되지 않은 모듈도 포함하고 조건 분기도 측정한다. `pyproject.toml`의 `fail_under = 95.0`을 하한으로 사용하며, Windows에서 측정한 값은 96.5%다. 소수 둘째 자리까지 표시한 커버리지가 이 값보다 낮거나 테스트가 실패하면 중단한다. 코드가 좋아져 기준을 높일 때는 이 값을 함께 변경한다. 보고서는 Git에 포함되지 않는 `.local/sonar/coverage.xml`에 저장한다.
 
-`sonar-project.properties`는 Python 커버리지 보고서를 읽도록 설정되어 있다. 직접 작성한 Python, JavaScript, HTML, CSS는 정적 분석 대상이며 외부 라이브러리 `app/web/static/vendor`는 제외한다. 현재 커버리지 계산은 Python 앱 코드로 제한한다. 루트 실행 및 검사 스크립트, 프런트엔드 자산은 커버리지 분모에서 제외하며 정적 분석에는 유지한다. JavaScript 커버리지와 브라우저 E2E는 별도 구성이 필요하다.
+`sonar-project.properties`는 Python 커버리지 보고서를 읽도록 설정되어 있다. 직접 작성한 Python, JavaScript, HTML, CSS는 정적 분석 대상이며 외부 라이브러리 `app/web/static/vendor`는 제외한다. 현재 커버리지 계산은 Python 앱 코드로 제한한다. 루트 실행 및 검사 스크립트, 데스크톱 앱, 프런트엔드 자산은 커버리지 분모에서 제외하며 정적 분석에는 유지한다. JavaScript 커버리지와 브라우저 E2E는 별도 구성이 필요하다.
 
 push 전에 자동 실행하려면 이 저장소에서 훅을 활성화한다. 새로 clone한 PC에서도 한 번 필요하다.
 

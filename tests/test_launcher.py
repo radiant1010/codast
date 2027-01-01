@@ -138,3 +138,64 @@ def test_bootstrap_installer_uses_compatible_windows_powershell_modules(launcher
     assert result.returncode == 1
     assert log.read_text().strip() == 'Bypass'
     assert b'uv installation failed' in result.stdout + result.stderr
+
+
+def test_setup_only_prepares_packages_for_the_desktop_app(launcher):
+    project, env, log = launcher
+    result = run_launcher(project, env, 'setup')
+    assert result.returncode == 0, result.stderr.decode(errors='replace')
+    lines = log.read_text().splitlines()
+    assert len(lines) == 1 and ' | sync --locked --inexact --python 3.12' in lines[0]
+    env['CODAST_TEST_SYNC_EXIT'] = '7'
+    assert run_launcher(project, env, 'setup').returncode == 7
+
+
+def test_start_message_follows_the_configured_port(launcher):
+    project, env, _ = launcher
+    assert b'http://127.0.0.1:8765' in run_launcher(project, env, 'start').stdout
+    env['CODAST_PORT'] = '8801'
+    assert b'http://127.0.0.1:8801' in run_launcher(project, env, 'start').stdout
+
+
+@pytest.fixture
+def desktop(launcher):
+    project, env, log = launcher
+    (project / 'desktop').mkdir()
+    (project / 'desktop/package-lock.json').write_text('{}', encoding='ascii')
+    tools = Path(env['PATH'].split(os.pathsep)[0])
+    (tools / 'npm.cmd').write_text(
+        '@echo off\n'
+        'echo %CD% ^| npm %*>>"%CODAST_TEST_LOG%"\n'
+        'if "%1"=="ci" exit /b %CODAST_TEST_SYNC_EXIT%\n'
+        'exit /b %CODAST_TEST_RUN_EXIT%\n', encoding='ascii')
+    return project, env, log
+
+
+def test_desktop_installs_electron_once_and_again_after_a_lock_change(desktop):
+    project, env, log = desktop
+    installed = project / 'desktop/node_modules/.package-lock.json'
+
+    def commands():
+        log.unlink(missing_ok=True)
+        assert run_launcher(project, env, 'desktop').returncode == 0
+        lines = log.read_text().splitlines()
+        assert all(line.startswith(str(project / 'desktop') + ' | ') for line in lines)
+        return [line.split(' | ')[1] for line in lines]
+    # The app prepares Python itself, so this command never runs uv.
+    assert commands() == ['npm ci', 'npm start']
+    installed.parent.mkdir()
+    installed.touch()
+    assert commands() == ['npm start']
+    later = installed.stat().st_mtime + 60
+    os.utime(project / 'desktop/package-lock.json', (later, later))
+    assert commands() == ['npm ci', 'npm start']
+
+
+def test_desktop_failures_are_returned_to_the_caller(desktop):
+    project, env, log = desktop
+    env['CODAST_TEST_SYNC_EXIT'] = '7'
+    assert run_launcher(project, env, 'desktop').returncode == 7
+    assert len(log.read_text().splitlines()) == 1
+    Path(env['PATH'].split(os.pathsep)[0], 'npm.cmd').unlink()
+    result = run_launcher(project, env, 'desktop')
+    assert result.returncode == 1 and b'Node.js' in result.stderr
