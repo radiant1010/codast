@@ -16,3 +16,11 @@ test('dynamic controls retain their role classes and render labels as text',()=>
   assert.equal(context.el('input',undefined,'form-check-input').className,'form-check-input');
   assert.equal(context.el('div',undefined,'field-action-row').className,'field-action-row');
 });
+
+test('browsers keep the native prompt for text questions',async()=>{
+  const asked=[],page={window:{},prompt:(...values)=>{asked.push(values);return '새 이름';}};
+  vm.createContext(page);
+  vm.runInContext(source.slice(source.indexOf('function askText('),source.indexOf('// Presentation only:')),page);
+  assert.equal(await page.askText('새 채팅 이름','기존'),'새 이름');
+  assert.deepEqual(asked,[['새 채팅 이름','기존']]);
+});

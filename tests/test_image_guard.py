@@ -511,6 +511,7 @@ def test_start_prepares_the_model_and_always_starts_the_server(monkeypatch, inst
     calls = []
     monkeypatch.setattr(image_guard, 'install_model', lambda: calls.append('model') or installed)
     monkeypatch.setattr('uvicorn.run', lambda *args, **options: calls.append(options['host']))
+    monkeypatch.setattr('sys.argv', ['start.py'])
     runpy.run_path('start.py', run_name='__main__')
     assert calls == ['model', '127.0.0.1']
 
