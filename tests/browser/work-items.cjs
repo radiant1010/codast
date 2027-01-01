@@ -115,7 +115,8 @@ const fs=require('node:fs');
     const held=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{requested=resolve;});
     await page.route('**/work-items/'+item.id,async route=>{const response=await route.fetch();requested();await held;await route.fulfill({response});});
     await screen.getByRole('link',{name:'입력 예외 조사',exact:true}).click();await started;
-    await page.selectOption('#project',otherProject);
+    // The goal screen changes project through the side switcher; the plain select lives on the session list.
+    await page.locator('#project-switcher').click();await page.locator('#project-switcher-menu').getByRole('button',{name:otherProject,exact:true}).click();
     await page.locator('#session-dashboard-page').getByText('아직 채팅이 없습니다. 새 채팅을 만들어 시작하세요.',{exact:true}).waitFor();release();
     await page.waitForLoadState('networkidle');
     assert.equal(await screen.getByRole('heading',{name:'입력 예외 조사',exact:true}).count(),0);

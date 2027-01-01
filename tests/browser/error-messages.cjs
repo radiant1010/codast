@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
  const cliRaw='{"type":"turn.failed","error":{"code":"auth_failed","message":"Authentication failed"}}';
  const cliMessage='Codex: 인증에 실패했습니다. 설정의 CLI 연결에서 계정을 확인하고 다시 로그인하세요.';
  const validation={detail:[{type:'string_too_long',loc:['query','filename'],msg:'String should have at most 255 characters',ctx:{max_length:255}}]};
- const workflows=['sequential','parallel'].map(kind=>({id:kind,kind,title:kind==='parallel'?'가상 병렬 작업':'가상 순차 작업',status:'done',steps:[],current:0,fixed_at:'2026-10-25',source:{title:'가상 입력',version:1,identity:'fixture',sha256:'a'.repeat(64),content:'가상 승인 내용'}}));
+ const workflows=['sequential','parallel'].map(kind=>({id:kind,kind,title:kind==='parallel'?'가상 병렬 작업':'가상 순차 작업',status:'done',steps:[],materials:[],current:0,fixed_at:'2026-10-25',source:{title:'가상 입력',version:1,identity:'fixture',sha256:'a'.repeat(64),content:'가상 승인 내용'}}));
  let failure={status:500,contentType:'text/plain',body:'Internal Server Error'};
  page.on('pageerror',error=>errors.push(error.message));
  await page.route('http://localhost/**',async route=>{
@@ -23,7 +23,7 @@ const {chromium}=require('playwright');
    '/api/projects/sample/settings':{client:'codex',mode:'read-only',cwd:'.',context_paths:[]},'/api/projects/sample/workspace':{path:'C:/fixture/sample'},
    '/api/projects/sample/tasks':{tasks:[{task:'가상 오류 확인',id:'a'.repeat(32),count:1,status:'active'}]},
    '/api/projects/sample/messages':{messages:[{id:1,task:'가상 오류 확인',text:'가상 오류 확인',created_at:'2026-10-25T00:00:00Z',run_id:'fixture-error',status:'failed',adapter:'codex',output:'',error:cliMessage,metadata:{error_detail:cliRaw}}]},
-   '/api/projects/sample/runs':{runs:[]},'/api/projects/sample/questions':{messages:[]},'/api/projects/sample/rules':{rules:[]},'/api/projects/sample/materials':{materials:[]},
+   '/api/projects/sample/runs':{runs:[]},'/api/projects/sample/work-items':{items:[]},'/api/projects/sample/questions':{messages:[]},'/api/projects/sample/rules':{rules:[]},'/api/projects/sample/materials':{materials:[]},
    '/api/projects/sample/guard':{level:'strong',privacy_mode:'replace',fields:[]},'/api/projects/sample/environment':{git:{state:'not_repository'},docker:{state:'not_installed'},ports:{values:[]}},
    '/api/projects/sample/document-vault':{binding:{connection_id:'a'.repeat(32)}},'/api/projects/sample/workflows':workflows,
    ...Object.fromEntries(workflows.map(row=>['/api/projects/sample/workflows/'+row.id,row]))
@@ -37,7 +37,7 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('#messages .console-output').innerText(),cliMessage);
   const raw=page.locator('#messages .error-detail');assert.equal(await raw.isVisible(),false);
   await page.locator('#messages .run-details>summary').click();assert.equal(await raw.innerText(),cliRaw);
-  await page.locator('#attachment-picker').setInputFiles({name:'a'.repeat(256)+'.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});
+  await page.locator('#attachment-picker').setInputFiles({name:'a'.repeat(256)+'.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});await page.locator('#attachment-mode-confirm').click();
   await page.waitForFunction(()=>document.querySelector('#composer').innerText.includes('파일 이름 입력 오류'));
   await page.locator('#open-settings').click();await page.locator('#settings-page').waitFor({state:'visible'});
   for(const test of [
@@ -53,7 +53,7 @@ const {chromium}=require('playwright');
    assert.match(await page.locator('#status-toast').getAttribute('class'),/is-error/);
   }
   await page.getByRole('button',{name:'워크플로 관리',exact:true}).click();await page.getByRole('button',{name:'새 워크플로',exact:true}).click();
-  await page.getByLabel('요구사항 파일',{exact:true}).setInputFiles({name:'a'.repeat(256)+'.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});
+  await page.getByLabel('요구사항 파일',{exact:true}).setInputFiles({name:'a'.repeat(256)+'.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});await page.locator('#attachment-mode-confirm').click();
   await page.waitForFunction(()=>document.querySelector('#workflow-dialog>[role=status]').textContent.includes('255'));
   assert.match(await page.locator('#workflow-dialog>[role=status]').innerText(),/파일 이름 입력 오류/);
   failure={status:502,contentType:'text/html',body:'<p>Download unavailable</p>'};
