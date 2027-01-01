@@ -1,41 +1,31 @@
-/* Settings navigation preserves the live workspace; Plugins, Tools, and Documents render as full-page hubs. */
+/* Settings navigation preserves the live workspace; Plugins, Tools, and Documents share one hub layout. */
 (()=>{
-  const pages=new Map(),hubPanels=new Map(),shell=el('section',undefined,'settings-page');shell.id='settings-page';shell.hidden=true;
+  const pages=new Map(),hubPanels=new Map(),scopes=[],shell=el('section',undefined,'settings-page');shell.id='settings-page';shell.hidden=true;
   const back=button('← 작업실',()=>window.settingsPage.close(),'settings-back');
   const layout=el('div',undefined,'settings-layout'),nav=el('nav'),content=el('main'),heading=el('h1');
   nav.setAttribute('aria-label','설정 메뉴');content.append(heading);layout.append(nav,content);shell.append(layout);$('workspace').append(shell);
   const context=el('p',undefined,'settings-context');nav.append(back,context);
 
-  const pluginsHub=el('main',undefined,'hub-page plugins-hub-page');pluginsHub.id='plugins-hub-page';pluginsHub.hidden=true;
-  const pluginsHeader=el('header',undefined,'hub-page-header');
-  const pluginsTitleWrap=el('div',undefined,'hub-page-title');
-  const pluginsTitle=el('h1','통합 플러그인 및 기본 도구');
-  const pluginsScope=el('span','프로젝트 선택 전','hub-scope-pill');
-  pluginsTitleWrap.append(pluginsTitle,pluginsScope);
+  function createHubPage(id,cls,titleText,extra){
+    const page=el('main',undefined,'hub-page '+cls);page.id=id;page.hidden=true;
+    const header=el('header',undefined,'hub-page-header'),titleWrap=el('div',undefined,'hub-page-title'),scope=el('span','프로젝트 선택 전','hub-scope-pill');
+    titleWrap.append(el('h1',titleText),scope);header.append(titleWrap);if(extra)header.append(extra);
+    const body=el('div',undefined,'hub-page-body');page.append(header,body);$('workspace').append(page);scopes.push(scope);
+    return {page,body};
+  }
+  const hubControls=el('div',undefined,'hub-header-actions');
   const pluginsSwitch=el('div',undefined,'hub-segmented-tabs');pluginsSwitch.setAttribute('role','tablist');pluginsSwitch.setAttribute('aria-label','플러그인 허브 보기');
   const tabPlugins=button('설치된 플러그인',()=>{location.hash='#plugins';},'hub-seg-btn');tabPlugins.id='hub-tab-plugins';tabPlugins.setAttribute('role','tab');
   const tabTools=button('기본 도구',()=>{location.hash='#plugins/tools';},'hub-seg-btn');tabTools.id='hub-tab-tools';tabTools.setAttribute('role','tab');
   pluginsSwitch.append(tabPlugins,tabTools);
-  pluginsHeader.append(pluginsTitleWrap,pluginsSwitch);
-  const pluginsBody=el('div',undefined,'hub-page-body');
-  pluginsHub.append(pluginsHeader,pluginsBody);
-  $('workspace').append(pluginsHub);
-
-  const docsPage=el('main',undefined,'hub-page documents-hub-page');docsPage.id='documents-page';docsPage.hidden=true;
-  const docsHeader=el('header',undefined,'hub-page-header');
-  const docsTitleWrap=el('div',undefined,'hub-page-title');
-  const docsScope=el('span','프로젝트 선택 전','hub-scope-pill');
-  docsTitleWrap.append(el('h1','산출물 문서함'),docsScope);
-  docsHeader.append(docsTitleWrap);
-  const docsBody=el('div',undefined,'hub-page-body');
-  docsPage.append(docsHeader,docsBody);
-  $('workspace').append(docsPage);
+  hubControls.append(button('에이전트 연결',()=>window.openConnections()),pluginsSwitch);
+  const pluginsHub=createHubPage('plugins-hub-page','plugins-hub-page','통합 플러그인 및 기본 도구',hubControls);
+  const docsPage=createHubPage('documents-page','documents-hub-page','산출물 문서함');
 
   function updateContext(){
     const label=$('project').value?projectLabel($('project').value):'프로젝트 선택 전';
     context.textContent=$('project').value?'프로젝트, '+label:label;
-    pluginsScope.textContent=label;
-    docsScope.textContent=label;
+    for(const node of scopes)node.textContent=label;
   }
 
   let workspaceScroll=0,last='execution',wasOpen=false,statusHome=null,returnHash='';
@@ -45,18 +35,16 @@
     if(hash==='#documents'||hash==='#settings/documents')return {kind:'docs',key:'documents'};
     if(hash==='#settings')return {kind:'redirect',to:'#settings/'+last};
     const m=hash.match(/^#settings\/([a-z-]+)$/);
-    if(m&&pages.has(m[1]))return {kind:'settings',key:m[1]};
-    return null;
+    return m&&pages.has(m[1])?{kind:'settings',key:m[1]}:null;
   }
   function render(){
     const route=matchRoute(location.hash);
     if(route?.kind==='redirect'){location.replace(route.to);return;}
-    pluginsHub.hidden=route?.kind!=='hub';
-    docsPage.hidden=route?.kind!=='docs';
+    pluginsHub.page.hidden=route?.kind!=='hub';
+    docsPage.page.hidden=route?.kind!=='docs';
     if(!route||route.kind!=='settings'){
       if(wasOpen){
-        shell.hidden=true;
-        statusHome?.parent.insertBefore($('status'),statusHome.next);
+        shell.hidden=true;statusHome?.parent.insertBefore($('status'),statusHome.next);
         if(!location.hash||location.hash.startsWith('#chat/'))$('console').hidden=false;
         $('messages').scrollTop=workspaceScroll;back.blur();
         if(!route)($('open-settings').getClientRects().length?$('open-settings'):$('toggle-sidebar')).focus();
@@ -67,10 +55,7 @@
         const active=route.key;
         tabPlugins.setAttribute('aria-selected',String(active==='plugins'));
         tabTools.setAttribute('aria-selected',String(active==='tools'));
-        for(const key of ['plugins','tools']){
-          const node=hubPanels.get(key);
-          if(node)node.hidden=key!==active;
-        }
+        for(const key of ['plugins','tools']){const node=hubPanels.get(key);if(node)node.hidden=key!==active;}
         hubPanels.get(active)?.dispatchEvent(new Event('settings-open'));
       }else if(route?.kind==='docs'){
         updateContext();
@@ -89,20 +74,16 @@
     if(last==='history'&&$('project').value)void act(()=>history());
     content.scrollTop=0;heading.focus();selected.node.dispatchEvent(new Event('settings-open'));
   }
+  const directRoutes={plugins:'#plugins',tools:'#plugins/tools',documents:'#documents'};
   window.settingsPage={
     register(key,label,node){
-      if(key==='plugins'||key==='tools'){
-        node.classList.add('hub-panel-content');node.hidden=true;pluginsBody.append(node);hubPanels.set(key,node);return;
-      }
-      if(key==='documents'){
-        node.classList.add('hub-panel-content');node.hidden=true;docsBody.append(node);hubPanels.set(key,node);return;
+      if(key==='plugins'||key==='tools'||key==='documents'){
+        node.classList.add('hub-panel-content');node.hidden=true;(key==='documents'?docsPage.body:pluginsHub.body).append(node);hubPanels.set(key,node);return;
       }
       const link=el('a',label);link.href='#settings/'+key;nav.insertBefore(link,nav.querySelector('.workspace-menu'));node.classList.add('settings-content');node.hidden=true;content.append(node);pages.set(key,{label,node,link});
     },
     open(key=last){
-      if(key==='plugins'){location.hash='#plugins';window.sessionWorkspace?.renderPath();return;}
-      if(key==='tools'){location.hash='#plugins/tools';window.sessionWorkspace?.renderPath();return;}
-      if(key==='documents'){location.hash='#documents';window.sessionWorkspace?.renderPath();return;}
+      if(directRoutes[key]){location.hash=directRoutes[key];window.sessionWorkspace?.renderPath();return;}
       if(!location.hash.startsWith('#settings'))returnHash=location.hash;
       const hash='#settings/'+key;if(location.hash===hash)render();else location.hash=hash;window.sessionWorkspace?.renderPath();
     },

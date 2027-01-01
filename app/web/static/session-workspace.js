@@ -301,6 +301,5 @@ if(typeof document!=='undefined')(()=>{
   };
   window.addEventListener('hashchange',()=>{window.chatState.save();navigate();});
   window.addEventListener('project-names-changed',()=>{renderProjectContext();renderPath();if(!projectsPage.hidden)void refreshProjects();});
-  $('sidebar').addEventListener('click',event=>{if(event.target.closest('#open-dashboard,.side-tool-links a,.side-tool-links button')&&$('sidebar').matches(':popover-open'))$('sidebar').hidePopover();});
   if(!location.hash)location.replace('#dashboard');navigate();
 })();

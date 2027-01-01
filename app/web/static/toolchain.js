@@ -16,10 +16,6 @@
   const prepared=state=>['installed','configured'].includes(state);
   const install=button('누락된 기본 도구 설치',()=>load(true));install.id='tool-install';
   const refresh=button('상태 새로고침',()=>load());refresh.id='tool-refresh';
-  const connections=button('에이전트 연결',()=>window.openConnections());
-  const pluginsLink=button('설치된 전체 플러그인 관리',()=>window.settingsPage.open('plugins'));
-  const hubBar=el('div',undefined,'hub-nav-bar');
-  hubBar.append(el('span','기본 도구','hub-nav-pill is-active'),pluginsLink,connections);
   const toolbar=el('div',undefined,'tool-toolbar');toolbar.append(install,refresh);
   const filters=el('div',undefined,'tool-toolbar');filters.append(search,filter);
   function applyFilter(){
@@ -86,7 +82,7 @@
     finally{busy=false;panel.setAttribute('aria-busy','false');install.disabled=refresh.disabled=false;}
   }
   search.oninput=filter.onchange=applyFilter;
-  panel.append(hubBar,el('p','공통 개발 도구를 Codex와 Claude CLI에 준비하며, 이미 설치한 버전과 비활성 상태는 유지합니다. 새 플러그인은 이 컴퓨터의 사용자 범위에 설치됩니다.','hint'),
+  panel.append(el('p','공통 개발 도구를 Codex와 Claude CLI에 준비하며, 이미 설치한 버전과 비활성 상태는 유지합니다. 새 플러그인은 이 컴퓨터의 사용자 범위에 설치됩니다.','hint'),
     accounts,toolbar,status,summary,errors,filters,help,list,empty,
     el('p','선택 도구는 필요에 따라 개별적으로 연결하며, 서비스 로그인과 실제 실행 여부는 설치 상태와 별도로 확인합니다. 프로젝트별로 적용된 플러그인은 플러그인 화면에 표시됩니다.','hint'));
   panel.addEventListener('settings-open',()=>load());
