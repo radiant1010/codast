@@ -63,7 +63,7 @@ def test_v13_database_gains_the_map_and_keeps_its_data(tmp_path):
     assert storage.guard_pseudonym_key('one') == key
     assert issue(storage, 'one', 'phone', b'a') == 1
     with storage.connect() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 14
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 15
 
 
 def test_each_kind_has_a_short_readable_label():

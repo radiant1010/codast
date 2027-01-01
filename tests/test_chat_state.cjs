@@ -146,3 +146,9 @@ test('edits during remote restoration survive failure without losing the saved s
     ui.state.finish(pending);assert.equal(ui.nodes.text.value,'typed before remote reads finish');
   }
 });
+
+test('a chat keeps Antigravity after a reload',async()=>{
+  const ui=screen();await open(ui,'one','A');ui.nodes.client.value='antigravity';ui.state.save();
+  const reloaded=screen(ui.storage);await open(reloaded,'one','A');
+  assert.equal(reloaded.nodes.client.value,'antigravity');
+});

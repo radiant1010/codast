@@ -145,6 +145,7 @@
 :is(.session-dashboard-page,.session-chat-summary) .work-item-badge[data-tone=ai]{font-weight:400;background:#202328}
 :is(.session-dashboard-page,.session-chat-summary) .work-item-badge[data-client=codex]{color:#a3d9d3;background:#1b2b2a}
 :is(.session-dashboard-page,.session-chat-summary) .work-item-badge[data-client=claude]{color:#efc6a8;background:#2f2520}
+:is(.session-dashboard-page,.session-chat-summary) .work-item-badge[data-client=antigravity]{color:#bcc8f5;background:#22273a}
 .session-dashboard-page .environment-project{max-width:60%;font-size:12px;overflow-wrap:anywhere;white-space:normal}
 .session-dashboard-page .environment-table th:nth-child(1){width:18%}.session-dashboard-page .environment-table th:nth-child(2){width:27%}.session-dashboard-page .environment-table th:nth-child(3){width:55%}
 .session-dashboard-page .account-table th:nth-child(1){width:18%}.session-dashboard-page .account-table th:nth-child(2){width:47%}.session-dashboard-page .account-table th:nth-child(3){width:35%}

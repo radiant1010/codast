@@ -144,8 +144,8 @@
 
   const usage=el('section',undefined,'usage-panel');
   const usageHeading=el('div',undefined,'usage-heading');usageHeading.append(el('h2','지금까지 사용한 토큰'));usage.append(usageHeading);
-  for(const client of ['codex','claude']){
-    const row=el('div',undefined,'usage-row');row.append(el('strong',client==='codex'?'Codex':'Claude'));
+  for(const [client,name] of [['codex','Codex'],['claude','Claude'],['antigravity','Antigravity']]){
+    const row=el('div',undefined,'usage-row');row.append(el('strong',name));
     const detail=el('p','현재 프로젝트 기록 없음','hint');detail.id='usage-'+client;row.append(detail);usage.append(row);
   }
   usage.append(el('p','현재 프로젝트에서 기록한 사용량입니다. 계정의 남은 사용량이나 대화에 남은 공간과는 다릅니다.','hint'));
@@ -380,7 +380,7 @@
   function renderUsage(){
     const rows=(snapshot.usage||[]).filter(row=>row.project===$('project').value);
     envProject.textContent=projectLabel($('project').value)||'프로젝트를 선택하세요.';
-    for(const client of ['codex','claude']){
+    for(const client of ['codex','claude','antigravity']){
       const agentRows=rows.filter(row=>row.client===client);
       const total=kind=>agentRows.some(r=>r[kind+'_reports']>0)?agentRows.reduce((n,r)=>n+(r[kind+'_tokens']??0),0).toLocaleString():'미수신';
       $('usage-'+client).textContent=agentRows.length?'입력 '+total('input')+' / 출력 '+total('output')+', '+agentRows.reduce((n,r)=>n+r.runs,0)+'회 실행':'수집된 토큰 정보 없음';
@@ -448,7 +448,7 @@
         const client=run.command.client||run.adapter,seconds=Math.max(0,Math.floor((Date.now()-Date.parse(run.started_at))/1000));
         const elapsed=Number.isFinite(seconds)?(seconds>=60?Math.floor(seconds/60)+'분 ':'')+seconds%60+'초 경과':'시작 시간 미확인';
         const item=button('',()=>openChat(run.project,run.command.task||'',run.command.chat_id),'shell-menu-item');item.dataset.runId=run.id;
-        item.append(el('strong',run.command.task||'미분류'),el('span',projectLabel(run.project)+', '+(({codex:'Codex',claude:'Claude'})[client]||client)+', '+elapsed+(run.cancellable?'':', 종료 확인 필요')));list.append(item);
+        item.append(el('strong',run.command.task||'미분류'),el('span',projectLabel(run.project)+', '+(({codex:'Codex',claude:'Claude',antigravity:'Antigravity'})[client]||client)+', '+elapsed+(run.cancellable?'':', 종료 확인 필요')));list.append(item);
       }
       if(!next.running.length)list.append(el('p','실행 중인 세션이 없습니다.','hint'));
       if(focused)([...list.children].find(item=>item.dataset.runId===focused)||runningToggle).focus({preventScroll:true});
@@ -470,7 +470,7 @@
   window.addEventListener('project-names-changed',()=>{envProject.textContent=projectLabel($('project').value)||'프로젝트를 선택하세요.';renderProjectLabels();importScope.textContent='조회 범위, '+projectLabel(importProject)+' 프로젝트';renderNotifications();void refresh();});
   window.addEventListener('online',refresh);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
-  $('project').addEventListener('change',()=>{void refreshEnvironment();for(const c of ['codex','claude'])$('usage-'+c).textContent='수집된 토큰 정보 없음';});
+  $('project').addEventListener('change',()=>{void refreshEnvironment();for(const c of ['codex','claude','antigravity'])$('usage-'+c).textContent='수집된 토큰 정보 없음';});
   $('welcome-start').onclick=()=>openSection(projectTools);
   void refresh();setInterval(()=>{if(!document.hidden)void refresh();},5000);actionHint();
 })();

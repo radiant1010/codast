@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -109,17 +110,38 @@ def test_native_login_uses_an_interactive_console_without_a_shell_or_output_capt
     assert all(key not in options for key in ('stdout', 'stderr', 'stdin'))
 
 
-@pytest.mark.parametrize('state,auth', [('missing', 'unknown'), ('installed', 'unknown')])
-def test_unknown_auth_and_missing_cli_never_open_a_login_window(monkeypatch, state, auth):
+@pytest.mark.parametrize('state', ['missing', 'error'])
+def test_an_unusable_cli_never_opens_a_login_window(monkeypatch, state):
     async def scenario():
         async def probe(*args):
-            return {'state': state, 'auth': auth}
+            return {'state': state, 'auth': 'unknown'}
         monkeypatch.setattr('app.core.client_login.probe', probe)
         manager = ClientLogin({}, launch=lambda argv: pytest.fail('Must not launch'))
         manager.start('codex', '')
         await manager.jobs['codex']['task']
         assert manager.view('codex')['state'] == 'failed'
     asyncio.run(scenario())
+
+
+def test_an_unconfirmed_sign_in_can_still_log_in_through_the_api(tmp_path, monkeypatch):
+    process, launched = LoginProcess(), []
+    async def probe(client, configured):
+        return {'client': client, 'state': 'installed', 'path': 'fixture.exe', 'auth': 'ready' if process.poll() == 0 else 'unknown'}
+    monkeypatch.setattr('app.core.client_login.probe', probe)
+    monkeypatch.setattr('app.core.connections.executable', lambda client, path: path)
+    app = create_app(tmp_path / 'projects')
+    app.state.client_login.launch = lambda argv: (launched.append(argv), process)[1]
+    def reached(state):
+        for _ in range(200):
+            if app.state.client_login.view('claude')['state'] == state:
+                return True
+            time.sleep(.01)
+        return False
+    with TestClient(app) as client:
+        assert client.post('/api/clients/claude/login').status_code == 200
+        assert reached('waiting') and launched == [['fixture.exe', 'auth', 'login']]
+        process.finish()
+        assert reached('ready')
 
 
 def test_login_api_requires_explicit_post_and_rejects_other_origins(tmp_path, monkeypatch):
@@ -131,7 +153,7 @@ def test_login_api_requires_explicit_post_and_rejects_other_origins(tmp_path, mo
     app.state.client_login.start = lambda client, path: (calls.append(client), {'state': 'checking'})[1]
     with TestClient(app) as client:
         rows = client.get('/api/clients').json()['clients']
-        assert len(rows) == 2 and calls == []
+        assert len(rows) == 3 and calls == []
         assert client.post('/api/clients/unknown/login').status_code == 400
         assert client.post('/api/clients/claude/login', headers={'origin': 'https://elsewhere.test'}).status_code == 403
         assert calls == []

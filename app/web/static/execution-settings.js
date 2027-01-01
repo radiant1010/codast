@@ -11,17 +11,21 @@
   ultraLabel.append(ultra,el('span','Ultracode'),ultraState);
   $('model-picker').after(effort,ultraLabel);
   const labels={none:'없음',minimal:'최소',low:'낮음',medium:'보통',high:'높음',xhigh:'매우 높음',max:'최대',ultra:'울트라'};
+  const names={codex:'Codex',claude:'Claude',antigravity:'Antigravity'};
+  // Antigravity publishes no model list to read; runs use its own default model with one of its documented efforts.
+  const antigravityOptions={models:[{supportedReasoningEfforts:['low','medium','high','xhigh','max'].map(reasoningEffort=>({reasoningEffort}))}]};
   let modelClient='',ticket=0,rows=[],capabilities={},loading=false,measured=[];
   const currentRow=()=>rows.find(row=>row.model===(model.value||capabilities.default_model));
   const supported=()=>currentRow()?.available===false?[]:(currentRow()?.supportedReasoningEfforts||[]).map(row=>row.reasoningEffort).filter(value=>value in labels);
   const ultraSupported=()=>modelClient==='claude'&&capabilities.ultracode&&supported().includes('xhigh');
   function renderModel(){
     const recent=!$('fresh').checked&&measured.find(row=>row.project===$('project').value&&row.task===$('task-name').value&&row.client===modelClient)?.execution_model;
-    const defaultLabel=loading?'모델 확인 중':capabilities.default_model?capabilities.default_model+' (기본)':recent?recent+' (최근 실행)':'모델 확인 필요';
+    const defaultLabel=loading?'모델 확인 중':capabilities.default_model?capabilities.default_model+' (기본)':recent?recent+' (최근 실행)':modelClient==='antigravity'?'CLI 기본 모델':'모델 확인 필요';
     model.options[0].textContent=defaultLabel;
     const name=model.selectedOptions[0]?.textContent||defaultLabel;
-    $('execution-summary').textContent=(modelClient==='claude'?'Claude':'Codex')+' / '+name;
+    $('execution-summary').textContent=names[modelClient]+' / '+name;
     $('execution-summary').title=model.value||defaultLabel;
+    if(modelClient==='antigravity'){hint.textContent='Antigravity CLI의 기본 모델로 실행하며, 추론 강도는 선택할 수 있습니다.';return;}
     const modelHint=model.value?'':capabilities.default_model?'기본 설정의 모델입니다. 이어진 대화는 기존 세션의 모델을 따를 수 있습니다. '
       :recent?'이 대화에서 마지막으로 확인된 모델입니다. 다음 실행의 모델은 설정에 따라 달라질 수 있습니다. '
       :loading?'모델명을 확인하고 있습니다. ':'기본 모델을 확인하지 못했습니다. 목록에서 모델을 선택하면 사용할 모델을 지정할 수 있습니다. ';
@@ -35,7 +39,7 @@
     const available=supported(),defaultEffort=currentRow()?.effectiveReasoningEffort;
     const knownDefault=available.includes(defaultEffort)?defaultEffort:null;
     effort.replaceChildren(new Option(loading?'추론: 확인 중':knownDefault?'추론: '+labels[knownDefault]+' (기본)':'추론: 자동 (미확인)',''));
-    const grades=Object.keys(labels).filter(value=>modelClient!=='claude'||!['none','minimal','ultra'].includes(value));
+    const grades=Object.keys(labels).filter(value=>modelClient==='codex'||!['none','minimal','ultra'].includes(value));
     for(const value of grades){
       const option=new Option('추론: '+labels[value]+(!available.includes(value)?' (지원 확인 필요)':''),value);
       option.disabled=!available.includes(value);effort.add(option);
@@ -60,7 +64,7 @@
     model.disabled=true;renderEffort(reasoning,ultracode);
     try{
       const scope=$('project').value?'?project='+encodeURIComponent($('project').value)+'&cwd='+encodeURIComponent($('cwd').value||'.'):'';
-      const data=await api(client==='codex'?'/clients/codex/status'+scope:'/clients/claude/options');
+      const data=client==='antigravity'?antigravityOptions:await api(client==='codex'?'/clients/codex/status'+scope:'/clients/claude/options');
       if(request!==ticket||client!==$('client').value)return;
       capabilities=data;rows=data.models||[];
       model.replaceChildren(new Option('모델 확인 중',''));
@@ -74,8 +78,8 @@
     finally{if(request===ticket){loading=false;model.disabled=false;renderEffort(reasoning,ultracode);}}
   };
   const matchesRoute=()=>{
-    const explicit=$('text').value.trim().match(/^\/(codex|claude)(?:\s|$)/)?.[1];
-    return (!explicit||explicit===modelClient)&&modelClient===$('client').value;
+    const explicit=$('text').value.trim().match(/^\/(codex|claude|antigravity|agy)(?:\s|$)/)?.[1];
+    return (!explicit||(explicit==='agy'?'antigravity':explicit)===modelClient)&&modelClient===$('client').value;
   };
   window.selectedConfiguredModel=()=>modelClient===$('client').value?model.value||null:null;
   window.selectedExecutionModel=()=>matchesRoute()?model.value||null:null;

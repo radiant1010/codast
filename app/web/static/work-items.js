@@ -15,7 +15,7 @@ function workItemView(item){
   const question=latest?.metadata?.question,completed=item.status==='done';
   const held=['paused','cancelled'].includes(item.status),baseStatus=item.resume_status||item.status;
   const step=completed?'resolve':baseStatus==='review'?'verify':!latest&&!running?'problem':'execute';
-  const aiName=client=>({codex:'Codex',claude:'Claude',mock:'테스트 AI'})[client]||client;
+  const aiName=client=>({codex:'Codex',claude:'Claude',antigravity:'Antigravity',mock:'테스트 AI'})[client]||client;
   const active=item.active_runs||(running&&!item.recovery_required&&latest?[{client:latest.adapter}]:[]);
   const ai=active.length?[...new Set(active.map(r=>aiName(r.client)))].join(', '):latest?.adapter?'최근 '+aiName(latest.adapter):'미지정';
   const executionMode=item.recovery_required?'확인 필요':active.length>1?'병렬 '+active.length:active.length===1?'단일':'—';
@@ -112,7 +112,7 @@ if(typeof document!=='undefined')(()=>{
   }
   function detail(item,b){
     const view=workItemView(item),key=b+'/'+item.id,latest=view.latest;
-    const aiName=run=>({codex:'Codex',claude:'Claude',mock:'테스트 AI'})[run?.adapter]||run?.adapter||'AI';
+    const aiName=run=>({codex:'Codex',claude:'Claude',antigravity:'Antigravity',mock:'테스트 AI'})[run?.adapter]||run?.adapter||'AI';
     const verdictName=v=>({passed:'완료 확인',failed:'보완 필요',inconclusive:'판단 보류'})[v.verdict]||v.verdict;
     const stamp=value=>value?new Date(value).toLocaleString():'시간 기록 없음';
     function section(parent,title,cls){const node=el('section',undefined,cls),h=el('h3',title);node.append(h);parent.append(node);return node;}
@@ -197,8 +197,8 @@ if(typeof document!=='undefined')(()=>{
       runPanel.append(el('summary',view.question?'질문에 답변하고 계속하기':latest?'개선 지시하고 다시 실행':'첫 작업 지시'));action.append(runPanel);
       const text=field(form,'text','작업 지시 또는 답변');
       text.placeholder=view.question?'AI의 질문에 답변해주세요.':'예: 문제가 발생하는 조건을 조사하고 확인 근거를 정리해줘.';
-      const clients=[['codex','Codex'],['claude','Claude']];
-      const client=field(form,'client','실행할 AI','select',(latest?.adapter||projectDefaults.client)==='claude'?'claude':'codex',clients);
+      const clients=[['codex','Codex'],['claude','Claude'],['antigravity','Antigravity']],lastClient=latest?.adapter||projectDefaults.client;
+      const client=field(form,'client','실행할 AI','select',clients.some(([value])=>value===lastClient)?lastClient:'codex',clients);
       const settings=el('details',undefined,'work-item-run-settings');settings.dataset.disclosure='run-settings';settings.append(el('summary','실행 설정'));form.append(settings);
       const mode=field(settings,'mode','실행 권한','select','read-only',[['read-only','파일 읽기만 허용'],['workspace-write','코드 수정 허용']]);
       const model=field(settings,'model','모델, 비워두면 CLI 기본값','input');model.required=false;model.maxLength=200;

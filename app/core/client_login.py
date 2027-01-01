@@ -6,6 +6,7 @@ import subprocess
 
 from app.core.connections import login_instructions
 from app.llm.cli import probe
+from app.llm.providers import PROVIDERS
 
 
 def launch_login(argv):
@@ -30,7 +31,7 @@ class ClientLogin:
         return {'state': job.get('state', 'idle'), 'message': job.get('message', '')}
 
     def start(self, client, configured):
-        if client not in ('codex', 'claude'):
+        if client not in PROVIDERS:
             raise ValueError('지원하지 않는 클라이언트입니다.')
         previous = self.jobs.get(client)
         if previous and not previous['task'].done():
@@ -61,7 +62,7 @@ class ClientLogin:
         try:
             observed = await probe(client, configured)
             if observed.get('auth') != 'ready':
-                if observed.get('state') != 'installed' or observed.get('auth') != 'check_required':
+                if observed.get('state') != 'installed' or observed.get('auth') not in ('check_required', 'unknown'):
                     raise ValueError('CLI 연결을 먼저 확인하세요.')
                 argv = login_instructions(client, observed['path'])['argv']
                 process = self.launch(argv)

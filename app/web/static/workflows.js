@@ -105,7 +105,7 @@
     }
     const drafts=[];
     function addStep(value={title:'새 단계',client:'codex',instruction:''}){
-      if(drafts.length>=8)return;const row=el('section',undefined,'workflow-step modal-form'),name=el('input',undefined,'form-control'),client=select(['codex','claude'],value.client),model=el('input',undefined,'form-control'),instruction=el('textarea');name.value=value.title;name.required=true;name.maxLength=120;instruction.value=value.instruction;instruction.required=true;instruction.maxLength=4000;instruction.rows=3;model.placeholder='비우면 CLI 기본 모델';model.maxLength=200;
+      if(drafts.length>=8)return;const row=el('section',undefined,'workflow-step modal-form'),name=el('input',undefined,'form-control'),client=select(['codex','claude','antigravity'],value.client),model=el('input',undefined,'form-control'),instruction=el('textarea');name.value=value.title;name.required=true;name.maxLength=120;instruction.value=value.instruction;instruction.required=true;instruction.maxLength=4000;instruction.rows=3;model.placeholder='비우면 CLI 기본 모델';model.maxLength=200;
       const mode=modeSelect(value.mode);const entry={row,name,client,model,instruction,mode};drafts.push(entry);
       const actions=el('div',undefined,'workflow-actions');actions.append(icon('restore','이 단계를 위로 이동',()=>{const i=drafts.indexOf(entry);if(i>0){[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];steps.insertBefore(row,steps.children[i-1]);}}),icon('trash','단계 삭제',()=>{if(drafts.length>1){drafts.splice(drafts.indexOf(entry),1);row.remove();}}));
       row.append(field('단계 이름',name),field('실행 권한',mode),field('담당 AI',client),field('모델',model),field('작업 지시와 제출물',instruction),actions);steps.append(row);
@@ -147,7 +147,7 @@
       function poll(){if(!dialog.open)return;if(locked){timer=setTimeout(poll,1500);return;}const top=dialog.scrollTop;void safe(async()=>{await load(s.id);dialog.scrollTop=top;});}
       timer=setTimeout(poll,1500);return;
     }
-    const form=el('form',undefined,'modal-form'),mode=modeSelect(step.mode),client=select(['codex','claude'],step.client),model=el('input',undefined,'form-control'),instruction=el('textarea'),comment=el('textarea');model.value=step.model||'';model.placeholder='CLI 기본 모델';instruction.value=step.instruction;instruction.rows=4;instruction.required=true;instruction.maxLength=4000;comment.rows=3;comment.maxLength=2000;const draftKey=s.id+'/'+s.current;comment.value=parallelDrafts.get(draftKey)||'';comment.oninput=()=>parallelDrafts.set(draftKey,comment.value);
+    const form=el('form',undefined,'modal-form'),mode=modeSelect(step.mode),client=select(['codex','claude','antigravity'],step.client),model=el('input',undefined,'form-control'),instruction=el('textarea'),comment=el('textarea');model.value=step.model||'';model.placeholder='CLI 기본 모델';instruction.value=step.instruction;instruction.rows=4;instruction.required=true;instruction.maxLength=4000;comment.rows=3;comment.maxLength=2000;const draftKey=s.id+'/'+s.current;comment.value=parallelDrafts.get(draftKey)||'';comment.oninput=()=>parallelDrafts.set(draftKey,comment.value);
     form.append(el('h3',s.status==='ready'?'다음 작업 지시 확인':'검토와 수정'),field('실행 권한',mode),field('담당 AI',client),field('모델',model),field('작업 지시',instruction),field(s.status==='question'?'AI 질문에 대한 답변':'수정 대상과 의견',comment));
     if(s.status==='failed'&&!parallelDrafts.has(draftKey))comment.value=step.attempts.at(-1)?.comment||'';
     if(s.status==='question'){

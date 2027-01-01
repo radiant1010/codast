@@ -3,7 +3,7 @@ from fastapi import APIRouter, Request, Query
 from fastapi.responses import Response
 from pydantic import Field
 from app.api.materials import screened
-from app.models.schemas import StrictModel
+from app.models.schemas import CliClient, StrictModel
 
 router = APIRouter(prefix='/api/projects/{name}/workflows')
 
@@ -11,7 +11,7 @@ router = APIRouter(prefix='/api/projects/{name}/workflows')
 class Step(StrictModel):
     title: str = Field(min_length=1, max_length=120, pattern=r'\S')
     instruction: str = Field(min_length=1, max_length=4000, pattern=r'\S')
-    client: Literal['codex', 'claude']
+    client: CliClient
     mode: Literal['read-only', 'workspace-write'] = 'read-only'
     model: str | None = Field(default=None, min_length=1, max_length=200, pattern=r'^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$')
 
@@ -35,7 +35,7 @@ class Change(StrictModel):
     action: Literal['approve', 'run']
     instruction: str = Field(default='', max_length=4000)
     comment: str = Field(default='', max_length=2000)
-    client: Literal['codex', 'claude'] = 'codex'
+    client: CliClient = 'codex'
     mode: Literal['read-only', 'workspace-write'] = 'read-only'
     model: str | None = Field(default=None, min_length=1, max_length=200, pattern=r'^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$')
 

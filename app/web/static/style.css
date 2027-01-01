@@ -135,10 +135,25 @@ button, input, textarea {
 .section-header-actions>.action-icon{margin:0;flex-shrink:0}
 .chat-navigation>.side-title{display:flex;align-items:center;gap:12px}
 .chat-navigation>.side-title>h2{margin:0;min-width:0}
-.agent-segment{display:flex;gap:8px;margin:0 0 16px}
-.agent-segment>button{flex:1;min-height:40px;margin:0;border:1px solid #465464;}
-.agent-segment>button[aria-pressed="true"]{font-weight:600}
-.agent-segment>button:focus-visible{outline:2px solid #a4d9cd;outline-offset:3px}
+.agent-cards{display:grid;gap:8px;min-width:0;margin:0 0 16px;padding:0;border:0}
+.agent-cards>legend{float:none;margin:0 0 8px;padding:0;font-size:14px;font-weight:600}
+.agent-card{display:flex;align-items:center;gap:12px;margin:0;padding:12px 16px;border:1px solid var(--terminal-border);border-radius:8px;background:#202328;cursor:pointer}
+.agent-card:hover{background:var(--control-hover)}
+.agent-card:has(input:checked){background:var(--terminal-selected);border-color:var(--terminal-accent)}
+.agent-card:has(input:focus-visible){outline:2px solid var(--terminal-accent);outline-offset:2px}
+.agent-card-name{display:grid;flex:1;min-width:0}
+.agent-card-name>strong{font-size:15px}
+.agent-card-name>span{color:var(--terminal-muted);font-size:13px}
+.agent-badge{flex:none;padding:2px 8px;border-radius:4px;color:#b6bdc8;background:#26292f;font-size:12px;white-space:nowrap}
+.agent-badge[data-state=ready]{color:#a6e5c7;background:#1c382d}
+.agent-badge[data-state=login]{color:#ffcf9a;background:#3d2d20}
+.agent-badge[data-state=error]{color:#ffb7b7;background:#422627}
+.agent-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+#onboarding-dialog>[role=status]{margin:0 0 12px}
+.agent-actions>button{min-height:var(--control-height);margin:0;background:var(--terminal-selected);border-color:var(--terminal-accent);color:var(--terminal-accent)}
+.agent-install>code{display:block;margin:0 0 12px;padding:12px;border:1px solid var(--terminal-border);border-radius:6px;background:#11110f;overflow-wrap:anywhere;user-select:all}
+.agent-advanced{margin:0 0 16px}
+.agent-advanced>summary{min-height:32px;cursor:pointer}
 
 #startup-loading{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
 #startup-loading[hidden]{display:none}
@@ -331,7 +346,6 @@ summary,label,.hint,.project-location,#connection,#status,.meta{color:var(--term
 .session-drawer,.account-limit,#workspace-dialog{background:#202328;border-color:#515151;color:#d4d4d4}
 .session-drawer::backdrop{background:#000a}
 .session-drawer h2,.account-limit h3{color:#dedede}
-.agent-segment>button{background:#202328;border-color:#454545;color:#c5c5c5}
 #welcome h2{font-size:28px;font-weight:600;letter-spacing:-.03em}
 #welcome p{font-size:15px}
 #startup-loading{background:#101010ed;backdrop-filter:none}
@@ -370,7 +384,6 @@ summary,label,.hint,.project-location,#connection,#status,.meta{color:var(--term
 :root{--form-label-gap:8px;--form-action-gap:12px;--form-field-gap:16px;--modal-gap:24px;--control-height:40px;--control-accent:var(--terminal-accent);--control-bg:#202328;--control-border:var(--terminal-border);--control-hover:#2c3036;--terminal-selected:#26354a}
 .form-check-input,.check .form-check-input{width:16px;height:16px;min-width:16px;min-height:16px;flex:0 0 16px;padding:0;margin:0;cursor:pointer}
 select:focus-visible{outline-color:var(--terminal-accent)}
-.agent-segment>button[aria-pressed="true"]{background:var(--terminal-selected);border-color:var(--terminal-accent);color:var(--terminal-accent)}
 #setup-next,#register-folder,#welcome-start{background:var(--terminal-selected);border-color:var(--terminal-accent);color:var(--terminal-accent)}
 .client-path-row .action-icon,.field-action-row .action-icon,#add-workspace.action-icon{background:#202020;border-color:var(--terminal-border);color:var(--terminal-accent)}
 @media(forced-colors:active){input[type=checkbox],.check input[type=checkbox]{appearance:auto}}
