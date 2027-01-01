@@ -152,3 +152,19 @@ test('a chat keeps Antigravity after a reload',async()=>{
   const reloaded=screen(ui.storage);await open(reloaded,'one','A');
   assert.equal(reloaded.nodes.client.value,'antigravity');
 });
+
+test('hidden message container does not overwrite saved scroll position with zero',async()=>{
+  const ui=screen();ui.nodes.messages.clientHeight=400;
+  await open(ui,'one','A');
+  ui.nodes.messages.scrollTop=240;ui.state.save();
+  // Simulate leaving chat for dashboard/settings where #console is hidden (clientHeight=0, scrollTop=0).
+  ui.nodes.messages.clientHeight=0;ui.nodes.messages.scrollTop=0;
+  ui.state.save();ui.state.pause();
+  // Reopening while still hidden keeps pending scroll until visible again.
+  const restored=await ui.state.restore('one','A',defaults);
+  assert.equal(restored.state.scroll,240);
+  ui.state.finish(restored);
+  ui.nodes.messages.clientHeight=400;
+  ui.state.applyPendingScroll();
+  assert.equal(ui.nodes.messages.scrollTop,240);
+});
