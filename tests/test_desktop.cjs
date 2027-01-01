@@ -82,7 +82,8 @@ test('a server that does not answer is stopped together with its workers',window
 function fakeUv(root,code){
   const uv=path.join(root,'.local/uv/uv.exe');fs.mkdirSync(path.dirname(uv),{recursive:true});
   try{fs.linkSync(process.execPath,uv);}catch{fs.copyFileSync(process.execPath,uv);}
-  fs.writeFileSync(path.join(root,'sync'),`require('fs').writeFileSync('args.json',JSON.stringify([process.argv.slice(2),process.env.UV_PROJECT_ENVIRONMENT]));process.exit(${code})`);
+  fs.writeFileSync(path.join(root,'sync'),`require('fs').writeFileSync('args.json',JSON.stringify([process.argv.slice(2),process.env.UV_PROJECT_ENVIRONMENT]));
+    require('fs').writeFileSync('own.json',JSON.stringify(['UV_MANAGED_PYTHON','UV_PYTHON_INSTALL_DIR','UV_CACHE_DIR'].map(name=>process.env[name])));process.exit(${code})`);
 }
 test('setup is skipped only when Python exists and uv reports a synchronised environment',windows,async t=>{
   const root=project(t);fakeUv(root,0);
@@ -91,6 +92,41 @@ test('setup is skipped only when Python exists and uv reports a synchronised env
   assert.equal(await backend.environmentReady(root),true);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,'args.json'))),[['--locked','--inexact','--check'],path.join(root,'.venv')]);
   fakeUv(root,1);assert.equal(await backend.environmentReady(root),false,'the lock file changed');
+});
+
+test('an installed app replaces its own files and keeps packages and records',async t=>{
+  const source=project(t,{'start.py':'new','app/main.py':'new','app/한글/파일.txt':'x'}),read=(...names)=>fs.readFileSync(path.join(root,...names),'utf8');
+  const root=project(t,{'start.py':'old','app/main.py':'old','app/removed.py':'old','.venv/a':'1','.local/ocr/model':'2','workspaces/.harness/harness.sqlite3':'3'});
+  await backend.installSource(source,root,'1');
+  assert.deepEqual([read('start.py'),read('app/main.py'),read('app/한글/파일.txt')],['new','new','x']);
+  assert.ok(!fs.existsSync(path.join(root,'app/removed.py')),'a file the new version dropped must not stay');
+  assert.deepEqual([read('.venv/a'),read('.local/ocr/model'),read('workspaces/.harness/harness.sqlite3')],['1','2','3']);
+  fs.writeFileSync(path.join(root,'start.py'),'kept');
+  await backend.installSource(source,root,'1');assert.equal(read('start.py'),'kept','the same version is copied once');
+  await backend.installSource(source,root,'2');assert.equal(read('start.py'),'new');
+  fs.writeFileSync(path.join(root,'start.py'),'kept');fs.utimesSync(source,1,1);
+  await backend.installSource(source,root,'2');assert.equal(read('start.py'),'new','a rebuilt or reinstalled app counts as new');
+});
+
+test('the data folder is created on the first start, and an interrupted copy is repeated',windows,async t=>{
+  const source=project(t,{'start.py':'new','app/main.py':'new'}),root=path.join(project(t),'new folder','CODAST');
+  await backend.installSource(source,root,'1');
+  const {child:holder}=await child(t,`process.chdir(${JSON.stringify(path.join(root,'app'))});console.log(1);setInterval(()=>{},1e3)`);
+  await assert.rejects(backend.installSource(source,root,'2'));
+  holder.kill();assert.ok(await gone(holder.pid));
+  await backend.installSource(source,root,'1');
+  assert.equal(fs.readFileSync(path.join(root,'app/main.py'),'utf8'),'new','a half replaced folder must not pass as version 1');
+});
+
+test('only an installed app keeps Python and the uv cache in its own folder',windows,async t=>{
+  const names=['UV_MANAGED_PYTHON','UV_PYTHON_INSTALL_DIR','UV_CACHE_DIR'],shared=names.map(name=>process.env[name]??null);
+  const root=project(t,{'.venv/Scripts/python.exe':'','codast.ps1':'param($Command)\n"'+names.map(name=>'$env:'+name).join('|')+'"'});fakeUv(root,0);
+  const check=async()=>{await backend.environmentReady(root);return JSON.parse(fs.readFileSync(path.join(root,'own.json')));};
+  const {file,fd}=log(t,root),setup=async()=>{await backend.finished(backend.startSetup(root,fd));return backend.lastLine(file);};
+  assert.deepEqual(await check(),shared);assert.equal(await setup(),shared.map(value=>value??'').join('|'));
+  await backend.installSource(project(t),root,'1');
+  const own=['1',path.join(root,'.local','uv-python'),path.join(root,'.local','uv-cache')];
+  assert.deepEqual(await check(),own);assert.equal(await setup(),own.join('|'));
 });
 
 test('setup runs the shared launcher, logs Korean text intact and reports its exit code',windows,async t=>{
