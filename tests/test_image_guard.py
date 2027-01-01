@@ -1,6 +1,7 @@
 """Local OCR masking: what the saved PNG shows, and that nothing unchecked is ever saved."""
 import hashlib
 import io
+from pathlib import Path
 import re
 import time
 
@@ -546,3 +547,16 @@ def test_setup_keeps_only_a_verified_model(tmp_path, monkeypatch):
     def offline(url, timeout): raise OSError('offline')
     model.unlink(); monkeypatch.setattr('urllib.request.urlopen', offline)
     assert not image_guard.install_model()
+
+
+@pytest.mark.parametrize('supported,expected', [(True, 1), (None, 0)], ids=['download-failed', 'python-without-ocr'])
+def test_init_fails_only_when_the_model_should_have_been_prepared(tmp_path, monkeypatch, supported, expected):
+    import runpy
+    copy = tmp_path/'app/core/material_image_guard.py'  # Its model folder is then inside tmp_path.
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(Path(image_guard.__file__).read_bytes())
+    def offline(url, timeout): raise OSError('offline')
+    monkeypatch.setattr('urllib.request.urlopen', offline)
+    monkeypatch.setattr('importlib.util.find_spec', lambda name: supported)
+    with pytest.raises(SystemExit) as stopped: runpy.run_path(str(copy), run_name='__main__')
+    assert stopped.value.code == expected

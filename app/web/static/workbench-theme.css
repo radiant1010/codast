@@ -72,7 +72,7 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 
 /* Primary & Soft Accent CTAs */
 #send, #workspace #sidebar .new-chat, #session-dashboard-page .session-list-actions > button:last-child,
-#projects-page > header > button, #save-settings, .session-goal-form > button, #tool-install,
+#projects-page > header > button, #save-settings, .session-goal-form > button,
 #sensitive-text-dialog .btn-primary, .codast-primary-btn {
   background: var(--codast-accent) !important;
   color: var(--codast-on-accent) !important;
@@ -83,7 +83,7 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 #send:hover:not(:disabled), #workspace #sidebar .new-chat:hover:not(:disabled),
 #session-dashboard-page .session-list-actions > button:last-child:hover:not(:disabled),
 #projects-page > header > button:hover:not(:disabled), #save-settings:hover:not(:disabled),
-.session-goal-form > button:hover:not(:disabled), #tool-install:hover:not(:disabled),
+.session-goal-form > button:hover:not(:disabled),
 #sensitive-text-dialog .btn-primary:hover:not(:disabled), .codast-primary-btn:hover:not(:disabled) {
   background: var(--codast-accent-hover) !important;
   border-color: var(--codast-accent-hover) !important;
@@ -324,7 +324,7 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 .work-item-badge:is([data-tone="attention"], [data-tone="paused"]),
 :is(.session-dashboard-page, .session-chat-summary) .work-item-badge:is([data-tone="attention"], [data-tone="paused"]),
 .wf-status-pill:is([data-status="question"], [data-status="partial"], [data-status="cancelled"]),
-.agent-badge[data-state="login"], .tool-state:is([data-state="missing"], [data-state="repair_required"], [data-state="not_initialized"]) {
+.agent-badge[data-state="login"], .tool-state:is([data-state="missing"], [data-state="not_initialized"]) {
   background: var(--codast-warning-bg); color: var(--codast-warning); border-color: var(--codast-warning-border);
 }
 .work-item-badge[data-tone="blocked"], :is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="blocked"],
@@ -695,7 +695,6 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 .tool-state { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--codast-radius-sm); font-size: 12px; font-weight: 600; margin: 4px 0 4px 8px; background: var(--codast-surface-high); color: var(--codast-text); }
 .tool-warn { color: var(--codast-warning); }
 .tool-help { background: var(--codast-surface-low); border: 1px solid var(--codast-accent); border-radius: var(--codast-radius-lg); }
-.tool-errors { border-left-color: var(--codast-warning); }
 
 /* Document Vault, Dialogs & Overlays */
 .vault-editor > header { background: transparent; }

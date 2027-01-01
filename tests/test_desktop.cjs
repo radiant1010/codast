@@ -184,3 +184,9 @@ test('closing the app during setup stops the installer at once',windows,async t=
   await backend.stop(running);
   assert.ok(await gone(running.pid));assert.ok(Date.now()-from<4000,'setup has no stdin to close, so waiting is pointless');
 });
+
+test('the notices name the exact versions that the installer is built from',()=>{
+  const folder=path.join(__dirname,'../desktop'),{devDependencies}=require('../desktop/package.json');
+  const text=fs.readFileSync(path.join(folder,'THIRD-PARTY-NOTICES.txt'),'utf8').toLowerCase();
+  for(const [name,version] of Object.entries(devDependencies))assert.ok(text.includes(name+' '+version),`THIRD-PARTY-NOTICES.txt must be reviewed for ${name} ${version}`);
+});

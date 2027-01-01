@@ -27,3 +27,8 @@ Source: https://github.com/cure53/DOMPurify/tree/3.4.17
 License: dompurify-3.4.17/LICENSE (Apache-2.0 or MPL-2.0)
 purify.min.js is distributed unchanged. The optional source map is not bundled.
 SHA-256: cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31
+
+xterm.js
+Source: https://github.com/xtermjs/xterm.js
+License: LICENSE.xterm (MIT)
+xterm.js and xterm.css are distributed unchanged. The optional source map is not bundled.

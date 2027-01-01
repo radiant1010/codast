@@ -49,7 +49,6 @@ def agy(tmp_path, monkeypatch, request):
     monkeypatch.setenv('FAKE_AGY_LOG', str(log))
     monkeypatch.setenv('FAKE_AGY_MODE', 'normal')
     monkeypatch.setattr('app.core.orchestrator.executable', lambda *args: 'agy.exe')
-    monkeypatch.setattr('app.core.toolchain.Toolchain.configuration', lambda *args: pytest.fail('Antigravity takes no injected MCP servers'))
     native = ProcessRunner.run
     monkeypatch.setattr(ProcessRunner, 'run', lambda self, argv, *args, **options: native(self, [sys.executable, str(script), *argv[1:]], *args, **options))
     app = create_app(tmp_path/'ws')

@@ -72,7 +72,6 @@ def test_unlimited_cancel_stops_parent_and_child_before_return(tmp_path):
 
 @pytest.mark.parametrize('client', ['codex', 'claude'])
 def test_adapter_passes_explicit_unlimited_policy_to_runner(tmp_path, monkeypatch, client):
-    monkeypatch.setattr('app.core.toolchain.Toolchain.configuration', lambda *args: {})
     calls = []
 
     class Runner:

@@ -65,7 +65,7 @@ def test_init_prepares_project_environment_without_starting(shell_launcher):
     assert cwd.endswith('/project with spaces')
     assert environment == cwd + '/.venv'
     assert command == 'sync --locked --inexact --python 3.12'
-    assert '|run --no-sync python -m app.core.toolchain --uv ' in lines[1]
+    assert lines[1].endswith('|run --no-sync python -m app.core.material_image_guard')
 
 
 def test_existing_environment_keeps_its_python(shell_launcher):
@@ -104,7 +104,7 @@ def test_server_status_is_returned(shell_launcher):
     assert run('start').returncode == 9
 
 
-def test_toolchain_failure_does_not_report_setup_complete(shell_launcher):
+def test_image_model_failure_does_not_report_setup_complete(shell_launcher):
     _, _, env, _, run = shell_launcher
     env['CODAST_TEST_RUN_EXIT'] = '9'
     result = run('init')

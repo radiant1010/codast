@@ -186,7 +186,7 @@ def _scan_sheet(archive, path, checkpoint):
                     # Excel stores an empty text result as t="str"; only a missing result needs a notice.
                     if 'f' in tags and not value and cell.get('t') != 'str': uncached.add((row, column))
                     if value or 'f' in tags: last = max(last[0], row), max(last[1], column)
-                    # ponytail: pictures placed in a cell use rich values; resolve them if users need these.
+                    # Pictures placed in a cell use rich values; resolve them if users need these.
                     if cell.get('vm') and cell.get('t') == 'e': pictures.append((get_column_letter(column)+str(row), ('cell', None)))
                 node.clear()
             elif name == 'mergeCell':

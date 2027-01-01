@@ -28,6 +28,8 @@ jobs:
         with:
           node-version: "24"
       - run: uv sync --locked --group dev
+      - name: No GPL package
+        run: uvx pip-licenses@6.0.2 --python "${{ github.workspace }}/.venv/Scripts/python.exe" --from=mixed --partial-match --fail-on="GPL;AGPL"
       - name: Python tests and coverage
         run: uv run --locked python -m pytest --cov=app --cov-report=term-missing
       - name: JavaScript tests

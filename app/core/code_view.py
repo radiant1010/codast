@@ -36,7 +36,7 @@ class CodeView:
         self.harness = harness
         self.cache = {}
         self.scans = {}
-        # ponytail: 전역 잠금으로 캐시 전환만 직렬화한다. 경합이 커지면 프로젝트별 잠금으로 나눈다.
+        # 전역 잠금으로 캐시 전환만 직렬화한다. 경합이 커지면 프로젝트별 잠금으로 나눈다.
         self.lock = Lock()
 
     def tree(self, name, relative=''):
@@ -231,7 +231,7 @@ class CodeView:
                                     directories.put((entry.path, child))
                             elif entry.is_file(follow_symlinks=False):
                                 with lock:
-                                    # ponytail: 파일 10만 개에서 멈춘다. 더 큰 프로젝트는 범위를 나눠 인덱싱한다.
+                                    # 파일 10만 개에서 멈춘다. 더 큰 프로젝트는 범위를 나눠 인덱싱한다.
                                     if len(files) >= MAX_FILES:
                                         truncated = True
                                         stopped.set()
@@ -249,7 +249,7 @@ class CodeView:
                 finally:
                     directories.task_done()
 
-        # ponytail: 스캔 스레드는 최대 8개다. 저장 장치별 실측에서 이득이 있을 때만 늘린다.
+        # 스캔 스레드는 최대 8개다. 저장 장치별 실측에서 이득이 있을 때만 늘린다.
         workers = min(8, os.cpu_count() or 1)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for _ in range(workers):

@@ -48,7 +48,7 @@ class SessionSearch:
                 END;
             ''')
             if version < 2:
-                # Native prompts with TOOL_GUIDE were omitted by the previous parser.
+                # Native prompts with the tool guide were omitted by the previous parser.
                 db.execute("UPDATE sessions SET fingerprint=NULL WHERE source IN ('codex','claude')")
                 db.execute('PRAGMA user_version=2')
 

@@ -1,42 +1,7 @@
 {
-  "version": 1,
   "tools": [
     {
-      "id": "superpowers", "name": "Superpowers", "default": true, "kind": "plugin",
-      "description": "설계, 테스트, 디버깅과 검토 절차",
-      "install": {"id": "superpowers@superpowers-marketplace", "repo": "obra/superpowers-marketplace"},
-      "clients": {
-        "codex": {"reuse": [["superpowers@openai-curated-remote"], ["superpowers@superpowers-marketplace"], ["superpowers@superpowers-dev"]]},
-        "claude": {"reuse": [["superpowers@superpowers-marketplace"], ["superpowers@claude-plugins-official"], ["superpowers@superpowers-dev"], ["superpowers@synced"]]}
-      },
-      "guide": "설치한 스킬은 다음 새 실행에서 확인할 수 있으며, CODAST의 작업 범위와 사용자 승인 규칙이 우선 적용됩니다.",
-      "url": "https://github.com/obra/superpowers"
-    },
-    {
-      "id": "ponytail", "name": "Ponytail", "default": true, "kind": "plugin",
-      "description": "기존 구현을 재사용하고 필요한 범위만 개발하는 규칙",
-      "install": {"id": "ponytail@ponytail", "repo": "DietrichGebert/ponytail"},
-      "clients": {
-        "codex": {"reuse": [["ponytail@ponytail"]]},
-        "claude": {"reuse": [["ponytail@ponytail"], ["ponytail@synced"]]}
-      },
-      "guide": "플러그인 설치와 훅 신뢰 승인은 별개이며, 필요한 훅의 출처와 신뢰 상태는 Codex의 /hooks에서 확인합니다. CODAST는 훅 신뢰를 대신 승인하지 않습니다.",
-      "url": "https://github.com/DietrichGebert/ponytail"
-    },
-    {
-      "id": "serena", "name": "Serena", "default": true, "kind": "mcp",
-      "description": "코드 심볼과 참조 관계 탐색",
-      "guide": "CODAST가 실행하는 양쪽 CLI에 같은 탐색용 MCP를 전달합니다. 프로젝트의 언어 서버와 실제 분석은 첫 사용 시 확인합니다.",
-      "url": "https://github.com/oraios/serena"
-    },
-    {
-      "id": "context7", "name": "Context7", "default": true, "kind": "mcp",
-      "description": "현재 기술 버전의 개발 문서 조회",
-      "guide": "공식 원격 MCP를 인증키 없이 사용하며, 이용 한도와 실제 연결 상태는 사용 시 확인합니다. 검색 내용에는 비공개 자료나 인증정보를 포함하지 않아야 합니다.",
-      "url": "https://github.com/upstash/context7"
-    },
-    {
-      "id": "github", "name": "GitHub", "default": false, "kind": "plugin",
+      "id": "github", "name": "GitHub",
       "description": "저장소, 이슈와 PR 연결", "account": true,
       "clients": {
         "codex": {"reuse": [["github@openai-curated-remote"]], "guide": "GitHub 설치와 계정 연결은 Codex의 /plugins에서 진행하며, 기존 계정 연결이 있으면 해당 서비스에서 재사용합니다."},
@@ -45,7 +10,7 @@
       "url": "https://github.com/github/github-mcp-server"
     },
     {
-      "id": "notion", "name": "Notion", "default": false, "kind": "plugin",
+      "id": "notion", "name": "Notion",
       "description": "팀 문서와 작업 자료 연결", "account": true,
       "clients": {
         "codex": {"reuse": [["notion@openai-curated-remote"]], "guide": "Notion 설치와 계정 연결은 Codex의 /plugins에서 진행하고, 접근할 워크스페이스는 Notion 인증 화면에서 선택합니다."},
@@ -54,7 +19,7 @@
       "url": "https://developers.notion.com/docs/mcp"
     },
     {
-      "id": "documents", "name": "문서 작업", "default": false, "kind": "plugin",
+      "id": "documents", "name": "문서 작업",
       "description": "Word, PDF, 스프레드시트와 프레젠테이션 작업",
       "clients": {
         "codex": {"reuse": [["documents@openai-primary-runtime", "pdf@openai-primary-runtime", "spreadsheets@openai-primary-runtime", "presentations@openai-primary-runtime"]], "guide": "Codex에 설치된 Documents, PDF, Spreadsheets, Presentations를 재사용하며, 누락된 항목은 플러그인 화면에서 제공 여부와 설치 상태를 확인할 수 있습니다. 각 도구에는 제공사의 실행 환경이 필요합니다."},

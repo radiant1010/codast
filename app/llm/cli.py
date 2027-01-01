@@ -251,8 +251,8 @@ class CliAdapter:
         """Whether the CLI keeps this run's session for a later turn."""
         return self.persist_session or self.provider.always_resumable
 
-    def arguments(self, mode, session=None, mcp_args=None):
-        return self.provider.arguments(self, mode, session, mcp_args)
+    def arguments(self, mode, session=None):
+        return self.provider.arguments(self, mode, session)
 
     async def check_model(self):
         """Refuse a model, effort or Ultracode choice the installed Claude Code cannot run."""
@@ -280,9 +280,7 @@ class CliAdapter:
         provider = self.provider
         if 'ultracode' in provider.capabilities and (self.model or self.ultracode):
             await self.check_model()
-        from app.core.toolchain import Toolchain, TOOL_GUIDE, client_arguments
-        servers = Toolchain().configuration(cwd) if 'mcp_injection' in provider.capabilities else {}
-        argv = self.arguments(mode, session, client_arguments(self.client, servers))
+        argv = self.arguments(mode, session)
         guide = ''
         if 'task_plan' in provider.capabilities:
             argv += await self.task_tools()
@@ -291,7 +289,7 @@ class CliAdapter:
             guide = ('이 요청이 두 단계 이상이면 작업을 시작하기 전에 반드시 TaskCreate 도구로 단계를 모두 등록하고, 각 단계를 시작할 때 '
                      'TaskUpdate로 status를 in_progress로, 마칠 때 completed로 바꾸세요. 이 작업 목록은 사용자 화면에 진행 상황으로 '
                      '표시됩니다. 한 번에 끝나는 요청에는 만들지 마세요.\n')
-        prompt = '프로젝트 규칙과 선택 자료를 참고하여 현재 요청을 처리하세요. history는 이전 대화 기록입니다.\n' + guide + QUESTION_INSTRUCTION + (TOOL_GUIDE if servers else '') + context
+        prompt = '프로젝트 규칙과 선택 자료를 참고하여 현재 요청을 처리하세요. history는 이전 대화 기록입니다.\n' + guide + QUESTION_INSTRUCTION + context
         options = {'timeout': self.timeout_seconds}
         if self.on_event:
             options['on_line'] = self.stream_line

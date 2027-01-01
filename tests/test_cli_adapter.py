@@ -147,9 +147,8 @@ def test_selected_originals_are_the_only_extra_files_claude_may_read():
     adapter = CliAdapter('claude', 'claude.exe')
     adapter.original_paths = ['C:/자료/a[1].pdf' if os.name == 'nt' else '/자료/a[1].pdf']
     rule = 'Read('+('//c' if os.name == 'nt' else '/')+'/자료/a\\[1\\].pdf)' if os.name == 'nt' else 'Read(//자료/a\\[1\\].pdf)'
-    for extra in (None, ['--mcp-config', '{}', '--allowedTools', 'mcp__x']):
-        args = adapter.arguments('read-only', None, extra)
-        assert args[args.index('--allowedTools')+1] == rule and args.count('--allowedTools') == 1
+    args = adapter.arguments('read-only')
+    assert args[args.index('--allowedTools')+1] == rule and args.count('--allowedTools') == 1
 
 
 # Installed clients --------------------------------------------------------------
