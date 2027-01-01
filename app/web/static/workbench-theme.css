@@ -242,7 +242,7 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
   border: 1px solid transparent; border-radius: var(--codast-radius); background: transparent; color: var(--codast-muted);
   font-size: 13px; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; transition: none;
 }
-#sidebar .codast-rail-nav .codast-rail-item svg { width: 16px; height: 16px; flex: none; }
+#sidebar .codast-rail-nav .codast-rail-item svg { width: 18px; height: 18px; flex: none; }
 #sidebar .codast-rail-nav .codast-rail-item:hover { background: var(--codast-surface-container); color: var(--codast-text); border-color: transparent; }
 #sidebar .codast-rail-nav .codast-rail-item[aria-current="page"] {
   background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); border-color: var(--codast-accent); font-weight: 600;
@@ -357,10 +357,12 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 .session-tabs button[aria-selected="true"] { color: var(--codast-text); border-bottom-color: var(--codast-accent); font-weight: 600; }
 .session-tabs button:hover { background: var(--codast-surface-high); color: var(--codast-text); }
 .session-chat-summary .code-viewer-toggle {
+  display: inline-flex; align-items: center; gap: 5px;
   flex: none; height: 30px; min-height: 30px; padding: 0 10px; margin-left: 4px; white-space: nowrap;
   border: 1px solid var(--codast-border); border-radius: var(--codast-radius-sm);
   background: var(--codast-surface-container); color: var(--codast-text); font-size: 12px; font-weight: 500;
 }
+.session-chat-summary .code-viewer-toggle svg { width: 16px; height: 16px; flex: none; }
 .session-chat-summary .code-viewer-toggle[aria-pressed="true"] { background: var(--codast-accent-soft); border-color: var(--codast-accent); color: var(--codast-on-accent-soft); }
 
 .workspace-fold .conversation-pane { background: var(--codast-surface); }

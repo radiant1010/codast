@@ -37,20 +37,14 @@ if(typeof document!=='undefined')(()=>{
   const switcherText=el('span',undefined,'project-switcher-text'),switcherName=el('strong');switcherText.append(el('span','프로젝트','project-switcher-label'),switcherName);switcher.prepend(switcherText);
   const projectMenu=el('div',undefined,'project-switcher-menu');projectMenu.id='project-switcher-menu';projectMenu.setAttribute('popover','auto');projectMenu.setAttribute('aria-label','프로젝트 선택');
   projectMenu.addEventListener('beforetoggle',event=>switcher.setAttribute('aria-expanded',String(event.newState==='open')));
-  function railIcon(paths){
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('aria-hidden','true');
-    for(const d of paths){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);svg.append(p);}
-    return svg;
-  }
-  function makeRailLink(node,label,paths){node.append(railIcon(paths),el('span',label));return node;}
+  function makeRailLink(node,label,kind){node.innerHTML=window.iconSvg(kind);node.append(el('span',label));return node;}
   const railNav=el('nav',undefined,'codast-rail-nav');railNav.setAttribute('aria-label','주요 메뉴');
-  makeRailLink(navigation,'세션 목록',['M8 6h13','M8 12h13','M8 18h13','M3 6h.01','M3 12h.01','M3 18h.01']);
-  const navChat=makeRailLink(button('',()=>{const first=rows[0]?.chat||groups.find(g=>g.task&&!g.archived);if(first?.id)location.hash='#chat/'+first.id;else document.querySelector('.new-chat')?.click();},'codast-rail-item'),'채팅',['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z']);navChat.id='nav-chat';
-  const navWorkflows=makeRailLink(el('a','','codast-rail-item'),'워크플로',['M6 3v12','M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','M18 9a9 9 0 0 1-9 9']);navWorkflows.id='nav-workflows';navWorkflows.href='#workflows';
-  const navPlugins=makeRailLink(el('a','','codast-rail-item'),'플러그인 및 도구',['M12 22v-5','M9 8V2','M15 8V2','M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z']);navPlugins.id='nav-plugins';navPlugins.href='#plugins';
-  const navDocuments=makeRailLink(el('a','','codast-rail-item'),'산출물 문서함',['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z','M14 2v6h6','M16 13H8','M16 17H8']);navDocuments.id='nav-documents';navDocuments.href='#documents';
-  const sideSummary=makeRailLink(el('a','','codast-rail-item side-summary-link'),'프로젝트 요약',['M3 3v18h18','M18 17V9','M13 17V5','M8 17v-3']);sideSummary.id='nav-summary';sideSummary.href='#dashboard/summary';
+  makeRailLink(navigation,'세션 목록','list');
+  const navChat=makeRailLink(button('',()=>{const first=rows[0]?.chat||groups.find(g=>g.task&&!g.archived);if(first?.id)location.hash='#chat/'+first.id;else document.querySelector('.new-chat')?.click();},'codast-rail-item'),'채팅','chat');navChat.id='nav-chat';
+  const navWorkflows=makeRailLink(el('a','','codast-rail-item'),'워크플로','route');navWorkflows.id='nav-workflows';navWorkflows.href='#workflows';
+  const navPlugins=makeRailLink(el('a','','codast-rail-item'),'플러그인 및 도구','plug');navPlugins.id='nav-plugins';navPlugins.href='#plugins';
+  const navDocuments=makeRailLink(el('a','','codast-rail-item'),'산출물 문서함','file');navDocuments.id='nav-documents';navDocuments.href='#documents';
+  const sideSummary=makeRailLink(el('a','','codast-rail-item side-summary-link'),'프로젝트 요약','chart');sideSummary.id='nav-summary';sideSummary.href='#dashboard/summary';
   railNav.append(navigation,navChat,navWorkflows,navPlugins,navDocuments,sideSummary);
   $('project-panel').replaceWith(switcher,projectMenu,railNav);railNav.after(document.querySelector('.new-chat'));
   const sessionCount=$('sidebar').querySelector('.chat-navigation h2');
@@ -100,7 +94,8 @@ if(typeof document!=='undefined')(()=>{
   const loadStatus=el('div',undefined,'session-load-status');loadStatus.setAttribute('role','status');sessions.append(loadStatus);
   const chatHeader=el('section',undefined,'session-chat-summary');
   const badges=el('div',undefined,'session-properties'),goalLine=button('',()=>{const row=currentRow();if(row)location.hash='#chat/'+row.chat.id+'/info';},'session-current-goal'),chatTabs=el('div',undefined,'session-tabs');chatTabs.setAttribute('role','tablist');chatTabs.setAttribute('aria-label','채팅 세션 내용');
-  const codeToggle=button('코드 뷰어',()=>{void window.codeViewer?.toggle(codeToggle);},'code-viewer-toggle');
+  const codeToggle=button('',()=>{void window.codeViewer?.toggle(codeToggle);},'code-viewer-toggle');
+  codeToggle.innerHTML=window.iconSvg('code');codeToggle.append(el('span','코드 뷰어'));
   codeToggle.id='toggle-code-viewer';codeToggle.setAttribute('aria-pressed','false');
   window.addEventListener('code-viewer-toggled',event=>{codeToggle.setAttribute('aria-pressed',String(Boolean(event.detail?.open)));});
   chatHeader.append(badges,goalLine,chatTabs,codeToggle);$('console').querySelector('header').after(chatHeader);
