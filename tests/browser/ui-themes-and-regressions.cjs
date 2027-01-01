@@ -283,7 +283,19 @@ const { chromium } = require('playwright');
     const afterSettings = await page.locator('#messages').evaluate((node) => node.scrollTop);
     assert.equal(afterSettings, savedScroll, 'scroll lost after settings round-trip');
 
-    // 3. Verify Option 3 permission pill toggle, attachment ellipsis overflow, and 480x500 height >= 90px.
+    // 3. Verify 2-column cascading AI/Model menu (unclipped), permission pill toggle, attachment overflow, and 480x500 height >= 90px.
+    await page.locator('#execution-summary').click();
+    await page.locator('.exec-cascade').waitFor({ state: 'visible' });
+    const menuBox = await page.locator('#execution-menu').boundingBox();
+    assert.ok(menuBox.y > 0 && menuBox.height >= 160, 'execution menu must not be clipped: ' + JSON.stringify(menuBox));
+    await page.locator('.exec-agent-col').getByRole('menuitemradio', { name: /Claude/ }).click();
+    await page.locator('.exec-model-list').getByRole('menuitemradio', { name: /claude-sonnet-4-6/ }).first().click();
+    assert.equal(await page.locator('#client').inputValue(), 'claude');
+    assert.equal(await page.locator('#model-picker').evaluate((n) => n.open), false);
+    await page.locator('#execution-summary').click();
+    await page.locator('.exec-agent-col').getByRole('menuitemradio', { name: /Codex/ }).click();
+    await page.locator('.exec-model-list').getByRole('menuitemradio', { name: /gpt-5\.3-codex/ }).first().click();
+    assert.equal(await page.locator('#client').inputValue(), 'codex');
     await page.locator('.mode-segmented').getByRole('button', { name: '수정 허용', exact: true }).click();
     assert.equal(await page.locator('#mode').inputValue(), 'workspace-write');
     await page.locator('.mode-segmented').getByRole('button', { name: '읽기 전용', exact: true }).click();

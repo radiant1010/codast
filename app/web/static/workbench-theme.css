@@ -417,19 +417,20 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 
 #composer, .workspace-fold #composer { flex: none; background: var(--codast-surface); border-top: 1px solid var(--codast-border); padding: 10px var(--workspace-gutter, 24px) 14px; }
 .command-entry, .workspace-fold .command-entry {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0; align-items: center;
   background: var(--codast-surface-container); border: 1px solid var(--codast-border-strong);
-  border-radius: 12px; padding: 0; overflow: hidden; box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  border-radius: 12px; padding: 0; overflow: visible; box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
 }
 .command-entry:focus-within { border-color: var(--codast-accent); box-shadow: 0 0 0 1px var(--codast-accent), 0 4px 18px rgb(0 0 0 / 0.16); }
 
-/* Option 3 Top Bar: Attach tools | Ellipsis Chips | +N Overflow | Workflow trigger */
+/* Option 3 Top Bar: Seamless Attach tools | Ellipsis Chips | Count Overflow | Workflow trigger */
 .command-entry > .attachment-toolbar {
   grid-column: 1; grid-row: 1; display: inline-flex; align-items: center; gap: 4px;
-  margin: 0; padding: 6px 4px 6px 10px; border-bottom: 1px solid var(--codast-border); background: var(--codast-surface-low); align-self: stretch;
+  margin: 0; padding: 6px 4px 6px 10px; border-top-left-radius: 11px;
+  border-bottom: 1px solid var(--codast-border); background: var(--codast-surface-low); align-self: stretch;
 }
-.command-entry > .attachment-toolbar > .action-icon { width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 4px; color: var(--codast-muted); }
-.command-entry > .attachment-toolbar > .action-icon:hover { background: var(--codast-surface-high); color: var(--codast-text); }
+#workspace .command-entry > .attachment-toolbar > .action-icon { width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 4px; border-radius: 6px; color: var(--codast-muted); }
+#workspace .command-entry > .attachment-toolbar > .action-icon:hover { background: var(--codast-surface-high); color: var(--codast-text); }
 .command-entry > .attachment-chips, .workspace-fold #attachment-chips {
   grid-column: 2; grid-row: 1; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0;
   overflow-x: auto; overflow-y: hidden; max-height: 41px; margin: 0; padding: 6px 6px;
@@ -443,27 +444,27 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
   background: var(--codast-surface-container); border: 1px solid var(--codast-border); border-radius: 999px; color: var(--codast-text);
 }
 .attachment-title { flex: 1; min-width: 0; font-size: 12px; padding: 1px 6px; background: transparent; color: var(--codast-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.attachment-chip .action-icon { flex: none; width: 22px !important; min-width: 22px; height: 22px; min-height: 22px; padding: 3px !important; border-radius: 999px; }
+#workspace .attachment-chip .action-icon { flex: none; width: 22px !important; min-width: 22px; height: 22px; min-height: 22px; padding: 3px !important; border-radius: 999px; }
 .attachment-overflow-wrap {
   grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; padding: 6px 4px;
   border-bottom: 1px solid var(--codast-border); background: var(--codast-surface-low); align-self: stretch;
 }
 .attachment-overflow-wrap[hidden] { display: none; }
-.attachment-overflow-btn {
-  height: 26px; min-height: 26px; padding: 0 9px; margin: 0;
+#workspace .attachment-overflow-btn {
+  height: 26px; min-height: 26px; padding: 0 10px; margin: 0;
   border: 1px solid var(--codast-border); border-radius: 999px; background: var(--codast-surface-high);
   color: var(--codast-text); font-size: 11.5px; font-weight: 600; white-space: nowrap;
 }
 .command-entry > .workflow-launch {
   grid-column: 4; grid-row: 1; display: inline-flex; align-items: center; padding: 6px 10px 6px 6px;
-  border-bottom: 1px solid var(--codast-border); background: var(--codast-surface-low); align-self: stretch;
+  border-top-right-radius: 11px; border-bottom: 1px solid var(--codast-border); background: var(--codast-surface-low); align-self: stretch;
 }
-.command-entry > .workflow-launch > button {
-  height: 28px; min-height: 28px; padding: 0 10px; gap: 5px; border-radius: 999px;
+#workspace .command-entry > .workflow-launch > button {
+  height: 28px; min-height: 28px; padding: 0 11px; gap: 5px; border-radius: 999px;
   background: var(--codast-surface-container); border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12px; font-weight: 500;
 }
 .command-entry > .workflow-launch > button svg { width: 15px; height: 15px; }
-.command-entry > .workflow-launch > button:hover { border-color: var(--codast-accent); background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); }
+#workspace .command-entry > .workflow-launch > button:hover { border-color: var(--codast-accent); background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); }
 
 /* Middle Writing Area */
 .workspace-fold #text, .command-entry :is(textarea, #text) {
@@ -471,41 +472,86 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
   min-height: 52px; max-height: min(148px, 22dvh); padding: 10px 14px 8px; font-size: 14px; line-height: 1.55;
 }
 
-/* Option 3 Bottom Execution Bar */
+/* Option 3 Bottom Execution Bar & 2-Column Cascading AI Model Menu */
 .composer-toolbar, .workspace-fold .composer-toolbar {
   grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex-wrap: wrap;
-  background: var(--codast-surface-low); border-top: 1px solid var(--codast-border);
+  background: var(--codast-surface-low); border-top: 1px solid var(--codast-border); border-radius: 0 0 11px 11px;
 }
-.composer-toolbar > select, .workspace-fold .composer-toolbar > select {
+.command-entry:has(> .attachment-notice:not(:empty)) > .composer-toolbar { border-radius: 0; }
+#workspace .composer-toolbar > select {
   height: 32px; min-height: 32px; border-radius: 999px; background-color: var(--codast-surface-container);
-  border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px; padding: 3px 30px 3px 12px;
+  border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px; padding: 3px 32px 3px 12px;
 }
-.composer-toolbar > select:hover { background-color: var(--codast-surface-high); }
+#workspace .composer-toolbar > select:hover { background-color: var(--codast-surface-high); }
 .composer-toolbar > #mode { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; margin: 0; padding: 0; }
 .model-picker > summary, .workspace-fold #execution-summary {
-  height: 32px; min-height: 32px; line-height: 20px; padding: 5px 12px; border-radius: 999px;
-  background: var(--codast-surface-container); border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; min-height: 32px; line-height: 20px; padding: 5px 12px;
+  border-radius: 999px; background: var(--codast-surface-container); border: 1px solid var(--codast-border); color: var(--codast-text); font-size: 12.5px;
 }
+.model-picker > summary::after {
+  content: ""; width: 6px; height: 6px; margin: -2px 0 0 2px; flex: none;
+  border-right: 1.5px solid var(--codast-muted); border-bottom: 1.5px solid var(--codast-muted); transform: rotate(45deg);
+}
+.model-picker[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
 .model-picker > summary:hover, .model-picker[open] > summary { background: var(--codast-surface-high); border-color: var(--codast-border-strong); }
+
+/* 2-Column Cascading Menu: Left Agent List -> Right Model Submenu */
+.execution-menu {
+  width: 460px; max-width: calc(100vw - 32px); padding: 0; overflow: hidden; border-radius: 10px; z-index: 60;
+}
+.execution-menu > label[for="client"], .execution-menu > #client, .exec-native-hidden {
+  position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; margin: 0; padding: 0;
+}
+.exec-cascade { display: grid; grid-template-columns: 152px minmax(0, 1fr); min-height: 184px; max-height: 52dvh; }
+.exec-agent-col {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 6px;
+  border-right: 1px solid var(--codast-border); background: var(--codast-surface-low);
+}
+#workspace .exec-agent-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; margin: 0;
+  border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--codast-muted);
+  font-size: 13px; font-weight: 500; text-align: left; transition: none;
+}
+#workspace .exec-agent-item:hover { background: var(--codast-surface-container); color: var(--codast-text); }
+#workspace .exec-agent-item[aria-checked="true"] { background: var(--codast-accent-soft); border-color: var(--codast-accent); color: var(--codast-on-accent-soft); font-weight: 600; }
+.exec-agent-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; background: var(--codast-muted); }
+.exec-agent-dot[data-client="codex"] { background: var(--codast-codex-fg); }
+.exec-agent-dot[data-client="claude"] { background: var(--codast-claude-fg); }
+.exec-agent-dot[data-client="antigravity"] { background: var(--codast-agy-fg); }
+.exec-agent-chevron { margin-left: auto; font-size: 14px; opacity: 0.7; }
+.exec-model-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--codast-surface-container); }
+.exec-model-head { padding: 10px 12px 6px; font-size: 11.5px; font-weight: 700; color: var(--codast-muted); border-bottom: 1px solid var(--codast-border); }
+.exec-model-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; overflow-y: auto; flex: 1; scrollbar-width: thin; }
+#workspace .exec-model-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 5px 10px; margin: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--codast-text); font-size: 12.5px; text-align: left; transition: none;
+}
+#workspace .exec-model-item:hover:not(:disabled) { background: var(--codast-surface-high); }
+#workspace .exec-model-item[aria-checked="true"] { background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); font-weight: 600; }
+#workspace .exec-model-item:disabled { color: var(--codast-muted); opacity: 0.55; }
+.exec-model-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exec-model-check { flex: none; font-size: 12px; font-weight: 700; }
+.exec-model-col > .hint { padding: 8px 12px; margin: 0; font-size: 11.5px; line-height: 1.45; border-top: 1px solid var(--codast-border); background: var(--codast-surface-low); }
+
 .mode-segmented {
   display: inline-flex; align-items: center; gap: 2px; padding: 2px;
   border: 1px solid var(--codast-border); border-radius: 999px; background: var(--codast-surface-container);
 }
-.mode-segmented .mode-seg-btn {
-  height: 26px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 999px;
+#workspace .mode-segmented .mode-seg-btn {
+  height: 26px; min-height: 26px; padding: 0 11px; border: 0; border-radius: 999px;
   background: transparent; color: var(--codast-muted); font-size: 12px; font-weight: 500; white-space: nowrap; transition: none;
 }
-.mode-segmented .mode-seg-btn:hover { background: var(--codast-surface-high); color: var(--codast-text); }
-.mode-segmented .mode-seg-btn[aria-pressed="true"] { background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); font-weight: 600; }
+#workspace .mode-segmented .mode-seg-btn:hover { background: var(--codast-surface-high); color: var(--codast-text); }
+#workspace .mode-segmented .mode-seg-btn[aria-pressed="true"] { background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); font-weight: 600; }
 .composer-toolbar .ultracode-toggle { min-height: 32px; padding: 4px 8px; font-size: 12.5px; color: var(--codast-text); }
-.command-entry #send {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; width: auto; min-width: 78px;
+#workspace .command-entry #send {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; width: auto; min-width: 82px;
   height: 32px !important; min-height: 32px; padding: 0 14px; border-radius: 999px; font-size: 12.5px;
 }
 .command-entry #send svg { width: 15px; height: 15px; }
 .command-entry > .attachment-notice, .command-entry > .attachment-progress {
-  grid-column: 1 / -1; margin: 0; padding: 4px 12px 6px; font-size: 11.5px; line-height: 1.4;
-  background: var(--codast-surface-low); border-top: 1px solid var(--codast-border);
+  grid-column: 1 / -1; margin: 0; padding: 5px 12px 6px; font-size: 11.5px; line-height: 1.4;
+  background: var(--codast-surface-low); border-top: 1px solid var(--codast-border); border-radius: 0 0 11px 11px;
 }
 .command-entry > .attachment-notice:empty { display: none; }
 
@@ -693,6 +739,8 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
   /* Narrow composer: compact top bar + 2-row bottom execution controls */
   .command-entry > .workflow-launch .wf-launch-label, .command-entry #send .send-label { display: none; }
   .command-entry > .workflow-launch > button { padding: 0 7px; }
+  .execution-menu { width: min(360px, calc(100vw - 24px)); left: 0; }
+  .exec-cascade { grid-template-columns: 112px minmax(0, 1fr); }
   .workspace-fold .composer-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px; padding: 6px 8px; }
   .workspace-fold #model-picker { grid-column: 1 / 3; grid-row: 1; max-width: 100%; }
   .workspace-fold #send { grid-column: 3; grid-row: 1 / 3; align-self: end; min-width: 34px; width: 34px; padding: 0; justify-content: center; margin: 0; }

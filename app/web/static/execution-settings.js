@@ -3,7 +3,13 @@
   const model=el('select');model.id='execution-model';model.setAttribute('aria-label','실행 모델');
   const modelLabel=el('label','모델');modelLabel.htmlFor=model.id;
   const hint=el('p',undefined,'hint');hint.id='execution-hint';hint.setAttribute('role','status');
-  $('execution-menu').append(modelLabel,model,hint);
+  const cascade=el('div',undefined,'exec-cascade'),agentCol=el('div',undefined,'exec-agent-col'),modelCol=el('div',undefined,'exec-model-col'),modelHead=el('div',undefined,'exec-model-head'),modelList=el('div',undefined,'exec-model-list');
+  agentCol.setAttribute('role','menu');agentCol.setAttribute('aria-label','AI 에이전트');
+  modelList.setAttribute('role','menu');modelList.setAttribute('aria-label','실행 모델');
+  modelCol.append(modelHead,modelList,hint);cascade.append(agentCol,modelCol);
+  const nativeBox=el('div',undefined,'exec-native-hidden');
+  nativeBox.append(modelLabel,model);
+  $('execution-menu').append(cascade,nativeBox);
   const effort=el('select');effort.id='reasoning-effort';effort.setAttribute('aria-label','추론 강도');
   const ultra=el('input',undefined,'form-check-input');ultra.type='checkbox';ultra.id='ultracode';ultra.setAttribute('role','switch');ultra.setAttribute('aria-label','Ultracode');
   const ultraLabel=el('label',undefined,'form-check form-switch ultracode-toggle');ultraLabel.htmlFor=ultra.id;
@@ -18,6 +24,43 @@
   const currentRow=()=>rows.find(row=>row.model===(model.value||capabilities.default_model));
   const supported=()=>currentRow()?.available===false?[]:(currentRow()?.supportedReasoningEfforts||[]).map(row=>row.reasoningEffort).filter(value=>value in labels);
   const ultraSupported=()=>modelClient==='claude'&&capabilities.ultracode&&supported().includes('xhigh');
+  const agentButtons=[];
+  for(const [key,title] of Object.entries(names)){
+    const item=el('button',undefined,'exec-agent-item');item.setAttribute('type','button');item.setAttribute('role','menuitemradio');item.setAttribute('data-client',key);
+    const dot=el('span','','exec-agent-dot');dot.setAttribute('data-client',key);
+    const arrow=el('span','›','exec-agent-chevron');arrow.setAttribute('aria-hidden','true');
+    item.append(dot,el('span',title,'exec-agent-name'),arrow);
+    const pickAgent=()=>{
+      if($('client').value===key&&modelClient===key)return;
+      $('client').value=key;
+      void act(()=>window.loadModelChoices());
+    };
+    item.addEventListener('click',pickAgent);
+    item.addEventListener('mouseenter',()=>{if($('model-picker').open)pickAgent();});
+    agentCol.append(item);agentButtons.push([key,item]);
+  }
+  function selectModelValue(val){
+    model.value=val;
+    const ultracode=ultra.checked&&ultraSupported();
+    renderEffort(supported().includes(effort.value)?effort.value:null,ultracode);
+    $('model-picker').open=false;$('execution-summary').focus();window.chatState.save();
+  }
+  function renderCascade(){
+    const activeClient=modelClient||$('client').value||'codex';
+    for(const [key,btn] of agentButtons)btn.setAttribute('aria-checked',String(key===activeClient));
+    modelHead.textContent=(names[activeClient]||activeClient)+' 모델';
+    const items=[];
+    for(const opt of Array.from(model.options||[])){
+      const btn=el('button',undefined,'exec-model-item');btn.setAttribute('type','button');btn.setAttribute('role','menuitemradio');
+      btn.disabled=Boolean(opt.disabled||model.disabled);
+      const selected=opt.value===model.value;
+      btn.setAttribute('aria-checked',String(selected));
+      btn.append(el('span',opt.textContent,'exec-model-label'),el('span',selected?'✓':'','exec-model-check'));
+      btn.addEventListener('click',()=>{if(!btn.disabled)selectModelValue(opt.value);});
+      items.push(btn);
+    }
+    modelList.replaceChildren(...items);
+  }
   function renderModel(){
     const recent=!$('fresh').checked&&measured.find(row=>row.project===$('project').value&&row.task===$('task-name').value&&row.client===modelClient)?.execution_model;
     const defaultLabel=loading?'모델 확인 중':capabilities.default_model?capabilities.default_model+' (기본)':recent?recent+' (최근 실행)':modelClient==='antigravity'?'CLI 기본 모델':'모델 확인 필요';
@@ -25,6 +68,7 @@
     const name=model.selectedOptions[0]?.textContent||defaultLabel;
     $('execution-summary').textContent=names[modelClient]+' / '+name;
     $('execution-summary').title=model.value||defaultLabel;
+    renderCascade();
     if(modelClient==='antigravity'){hint.textContent='Antigravity CLI의 기본 모델로 실행하며, 추론 강도는 선택할 수 있습니다.';return;}
     const modelHint=model.value?'':capabilities.default_model?'기본 설정의 모델입니다. 이어진 대화는 기존 세션의 모델을 따를 수 있습니다. '
       :recent?'이 대화에서 마지막으로 확인된 모델입니다. 다음 실행의 모델은 설정에 따라 달라질 수 있습니다. '
