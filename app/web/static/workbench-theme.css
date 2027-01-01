@@ -518,7 +518,11 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 .exec-agent-dot[data-client="codex"] { background: var(--codast-codex-fg); }
 .exec-agent-dot[data-client="claude"] { background: var(--codast-claude-fg); }
 .exec-agent-dot[data-client="antigravity"] { background: var(--codast-agy-fg); }
-.exec-agent-chevron { margin-left: auto; font-size: 14px; opacity: 0.7; }
+.exec-agent-plan { margin-left: auto; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--codast-surface-high); color: var(--codast-muted); }
+.exec-agent-plan[data-plan="paid"] { background: var(--codast-success-bg); color: var(--codast-success); }
+.exec-agent-plan[data-plan="free"], .exec-agent-plan[data-plan="unauth"] { background: var(--codast-warning-bg); color: var(--codast-warning); }
+.exec-agent-chevron { margin-left: 4px; font-size: 14px; opacity: 0.7; }
+.exec-agent-item:has(.exec-agent-plan[hidden]) .exec-agent-chevron { margin-left: auto; }
 .exec-model-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--codast-surface-container); }
 .exec-model-head { padding: 10px 12px 6px; font-size: 11.5px; font-weight: 700; color: var(--codast-muted); border-bottom: 1px solid var(--codast-border); }
 .exec-model-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; overflow-y: auto; flex: 1; scrollbar-width: thin; }
@@ -528,8 +532,10 @@ button:hover:not(:disabled) { background: var(--codast-surface-high); border-col
 }
 #workspace .exec-model-item:hover:not(:disabled) { background: var(--codast-surface-high); }
 #workspace .exec-model-item[aria-checked="true"] { background: var(--codast-accent-soft); color: var(--codast-on-accent-soft); font-weight: 600; }
-#workspace .exec-model-item:disabled { color: var(--codast-muted); opacity: 0.55; }
+#workspace .exec-model-item:disabled { color: var(--codast-muted); opacity: 0.58; cursor: not-allowed; }
 .exec-model-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exec-model-tag { flex: none; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--codast-warning-bg); color: var(--codast-warning); white-space: nowrap; }
+.exec-model-empty { padding: 16px 12px; margin: 0; font-size: 12px; color: var(--codast-muted); }
 .exec-model-check { flex: none; font-size: 12px; font-weight: 700; }
 .exec-model-col > .hint { padding: 8px 12px; margin: 0; font-size: 11.5px; line-height: 1.45; border-top: 1px solid var(--codast-border); background: var(--codast-surface-low); }
 

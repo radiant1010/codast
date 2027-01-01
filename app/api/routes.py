@@ -129,6 +129,12 @@ def claude_execution_options(request: Request):
     return claude_options(executable('claude', service(request).storage.client_path('claude')))
 
 
+@router.get('/clients/antigravity/options')
+def antigravity_execution_options(request: Request):
+    from app.llm.antigravity_options import antigravity_options
+    return antigravity_options(executable('antigravity', service(request).storage.client_path('antigravity')))
+
+
 @router.post('/connections/check')
 async def connections_check(request: Request):
     from app.core.connections import check_connections

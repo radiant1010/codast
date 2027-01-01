@@ -81,6 +81,29 @@ def test_claude_version_timeout_is_an_actionable_error(monkeypatch):
         claude_options('claude.exe')
 
 
+@pytest.mark.parametrize('payload,expected_plan,expected_avail,expected_reason', [
+    ({'loggedIn': False}, 'unauthenticated', False, '로그인 필요'),
+    ({'loggedIn': True, 'subscriptionType': 'free'}, 'free', False, '무료 플랜 (결제 필요)'),
+    ({'loggedIn': True, 'subscriptionType': 'pro'}, 'pro', True, None),
+    ('not-a-dict', None, True, None),
+])
+def test_claude_options_gates_models_by_subscription_plan(monkeypatch, payload, expected_plan, expected_avail, expected_reason):
+    import subprocess
+    from app.llm.claude_options import claude_options
+
+    def fake_run(argv, *args, **kwargs):
+        if '--version' in argv:
+            return subprocess.CompletedProcess(argv, 0, '2.1.300 (Claude Code)', '')
+        return subprocess.CompletedProcess(argv, 0, json.dumps(payload), '')
+
+    monkeypatch.setattr('app.llm.claude_options.subprocess.run', fake_run)
+    choices = claude_options('claude.exe')
+    assert choices['plan_type'] == expected_plan
+    opus = next(row for row in choices['models'] if row['model'] == 'claude-opus-5-5')
+    assert opus['available'] is expected_avail
+    assert opus.get('unavailableReason') == expected_reason
+
+
 @pytest.mark.parametrize('schema', [Command, ProjectSettings])
 @pytest.mark.parametrize('values', [
     {'client': 'claude', 'reasoning_effort': 'ultra'},

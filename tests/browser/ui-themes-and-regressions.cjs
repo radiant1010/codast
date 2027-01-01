@@ -73,16 +73,27 @@ const { chromium } = require('playwright');
       },
       '/api/clients/codex/status': {
         state: 'available',
+        plan_type: 'plus',
         default_model: 'gpt-5.3-codex',
-        models: [{ model: 'gpt-5.3-codex', displayName: 'gpt-5.3-codex', supportedReasoningEfforts: [{ reasoningEffort: 'high' }] }],
+        models: [
+          { model: 'gpt-5.3-codex', displayName: 'gpt-5.3-codex', available: true, supportedReasoningEfforts: [{ reasoningEffort: 'high' }] },
+          { model: 'gpt-pro-locked', displayName: 'GPT-Pro-Locked', available: false, unavailableReason: '무료 플랜 (결제 필요)', supportedReasoningEfforts: [{ reasoningEffort: 'high' }] },
+        ],
         limits: [],
       },
       '/api/clients/claude/options': {
         state: 'available',
+        plan_type: 'pro',
         version: '2.1.300',
         ultracode: true,
         default_model: 'claude-sonnet-4-6',
-        models: [{ model: 'claude-sonnet-4-6', displayName: 'claude-sonnet-4-6', supportedReasoningEfforts: [{ reasoningEffort: 'high' }, { reasoningEffort: 'xhigh' }] }],
+        models: [{ model: 'claude-sonnet-4-6', displayName: 'claude-sonnet-4-6', available: true, supportedReasoningEfforts: [{ reasoningEffort: 'high' }, { reasoningEffort: 'xhigh' }] }],
+      },
+      '/api/clients/antigravity/options': {
+        state: 'available',
+        models: [
+          { model: 'gemini-4-neon-high', displayName: 'Gemini Neon (High)', available: true, supportedReasoningEfforts: [{ reasoningEffort: 'high' }, { reasoningEffort: 'xhigh' }] },
+        ],
       },
       '/api/notifications': { events: [], cursor: 0, has_more: false },
       '/api/session-overview': { sessions: [], running: [], usage: [] },
@@ -283,11 +294,19 @@ const { chromium } = require('playwright');
     const afterSettings = await page.locator('#messages').evaluate((node) => node.scrollTop);
     assert.equal(afterSettings, savedScroll, 'scroll lost after settings round-trip');
 
-    // 3. Verify 2-column cascading AI/Model menu (unclipped), permission pill toggle, attachment overflow, and 480x500 height >= 90px.
+    // 3. Verify 2-column cascading AI/Model menu (unclipped, all connected AIs, disabled unpaid model), permission pill toggle, attachment overflow, and 480x500 height >= 90px.
     await page.locator('#execution-summary').click();
     await page.locator('.exec-cascade').waitFor({ state: 'visible' });
     const menuBox = await page.locator('#execution-menu').boundingBox();
     assert.ok(menuBox.y > 0 && menuBox.height >= 160, 'execution menu must not be clipped: ' + JSON.stringify(menuBox));
+    const lockedItem = page.locator('.exec-model-list').getByRole('menuitemradio', { name: /GPT-Pro-Locked/ });
+    assert.equal(await lockedItem.isDisabled(), true);
+    assert.match(await lockedItem.textContent(), /무료 플랜/);
+    await page.locator('.exec-agent-col').getByRole('menuitemradio', { name: /Antigravity/ }).click();
+    await page.locator('.exec-model-list').getByRole('menuitemradio', { name: /Gemini Neon \(High\)/ }).first().click();
+    assert.equal(await page.locator('#client').inputValue(), 'antigravity');
+    assert.equal(await page.locator('#execution-summary').textContent(), 'Antigravity / Gemini Neon (High)');
+    await page.locator('#execution-summary').click();
     await page.locator('.exec-agent-col').getByRole('menuitemradio', { name: /Claude/ }).click();
     await page.locator('.exec-model-list').getByRole('menuitemradio', { name: /claude-sonnet-4-6/ }).first().click();
     assert.equal(await page.locator('#client').inputValue(), 'claude');
