@@ -21,6 +21,8 @@ const fs=require('node:fs');
  assert.ok((await api('/projects/'+project+'/document-vault')).binding);
  await page.fill('#wf-title','로그인 요구사항 검토');
  await page.getByLabel('요구사항 파일',{exact:true}).setInputFiles({name:'sample.md',mimeType:'text/markdown',buffer:Buffer.from('REQ-001: 로그인은 필수 입력을 검사한다.')});
+ // Uploads ask for a mode per file; only the text conversion has delivered content to check.
+ await page.locator('#attachment-mode-dialog select').selectOption('text');await page.locator('#attachment-mode-confirm').click();
  await page.getByRole('button',{name:'전달 내용 확인',exact:true}).waitFor();
  fs.mkdirSync('work/workflow-browser',{recursive:true});await page.screenshot({path:'work/workflow-browser/setup.png',fullPage:true});
  await page.getByRole('button',{name:'워크플로 저장',exact:true}).click();

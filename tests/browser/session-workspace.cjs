@@ -13,10 +13,11 @@ const fs=require('node:fs');
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin);await page.locator('#startup-loading').waitFor({state:'hidden'});
   await page.selectOption('#project',project);
-  await page.locator('#open-dashboard').click({timeout:3000});
-  const dashboard=page.locator('#session-dashboard-page');
-  for(const tab of ['AI 세션','계정 사용량','실행환경']){await dashboard.getByRole('tab',{name:tab,exact:true}).click();await dashboard.locator('[role=tab][aria-selected=true]').filter({hasText:tab}).waitFor();}
-  await dashboard.getByRole('tab',{name:'AI 세션',exact:true}).click();
+  const dashboard=page.locator('#session-dashboard-page'),summary=page.locator('#project-summary-page');
+  // The list is the first screen; account usage and environment moved from tabs to the project summary.
+  const openSummary=async()=>{await dashboard.getByRole('link',{name:project+' 프로젝트 요약 보기',exact:true}).click();await dashboard.waitFor({state:'hidden'});for(const name of ['AI 한도','실행환경'])await summary.getByRole('region',{name,exact:true}).waitFor();};
+  const openList=async()=>{await summary.getByRole('link',{name:'세션 목록',exact:true}).click();await summary.waitFor({state:'hidden'});await dashboard.getByRole('button',{name:'첫 채팅 채팅 열기',exact:true}).waitFor();};
+  await dashboard.waitFor({timeout:3000});await openSummary();await openList();
   await dashboard.getByRole('button',{name:'첫 채팅 채팅 열기',exact:true}).click();
   await dashboard.waitFor({state:'hidden'});await page.locator('#text').fill('첫 채팅의 초안');
   await page.locator('#open-dashboard').click();await dashboard.getByRole('button',{name:'두 번째 채팅 채팅 열기',exact:true}).click();
@@ -46,15 +47,18 @@ const fs=require('node:fs');
   assert.equal(await page.locator('#text').inputValue(),'재실행 전에 남기는 초안');
   const output=process.env.WORK_ITEM_SCREENSHOTS;if(output){fs.mkdirSync(output,{recursive:true});await page.locator('#text').waitFor({state:'visible'});await page.screenshot({path:output+'/session-chat.png'});}
   await page.locator('#open-dashboard').click();await dashboard.waitFor({state:'visible'});if(output)await page.screenshot({path:output+'/session-dashboard.png'});
-  for(const width of [900,390]){await page.setViewportSize({width,height:900});for(const tab of ['AI 세션','계정 사용량','실행환경']){await dashboard.getByRole('tab',{name:tab,exact:true}).click();assert.equal(await dashboard.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,tab+' overflow '+width);}}
-  await dashboard.getByRole('tab',{name:'AI 세션',exact:true}).click();if(output)await page.screenshot({path:output+'/session-dashboard-mobile.png'});
+  for(const width of [900,390]){
+   await page.setViewportSize({width,height:900});assert.equal(await dashboard.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'session list overflow '+width);
+   await openSummary();assert.equal(await summary.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'account and environment overflow '+width);await openList();
+  }
+  if(output)await page.screenshot({path:output+'/session-dashboard-mobile.png'});
   await dashboard.getByRole('button',{name:'첫 채팅 채팅 열기',exact:true}).click();await page.locator('#text').waitFor({state:'visible'});
   assert.equal(await page.locator('#console').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
   if(output)await page.screenshot({path:output+'/session-chat-mobile.png'});
   await page.setViewportSize({width:1280,height:900});
   await page.locator('.new-chat').click();await page.getByLabel('새 채팅 이름',{exact:true}).fill('실행 전 새 채팅');
   await page.getByRole('button',{name:'새 채팅 만들기',exact:true}).click();
-  await page.locator('#chat-title').filter({hasText:'실행 전 새 채팅'}).waitFor();await page.locator('#text').waitFor({state:'visible'});
+  await page.locator('#workspace-screen').filter({hasText:'실행 전 새 채팅'}).waitFor();await page.locator('#text').waitFor({state:'visible'});
   const newChat=(await api('/projects/'+project+'/tasks')).tasks.find(chat=>chat.task==='실행 전 새 채팅');
   await page.waitForURL('**/#chat/'+newChat.id);
   await page.locator('#open-dashboard').click();await dashboard.getByRole('button',{name:'실행 전 새 채팅 채팅 열기',exact:true}).waitFor();
@@ -62,6 +66,6 @@ const fs=require('node:fs');
   await page.evaluate(()=>projects(document.getElementById('project').value));await page.selectOption('#project',other);
   await dashboard.getByText('아직 채팅이 없습니다. 새 채팅을 만들어 시작하세요.',{exact:true}).waitFor();
   assert.equal(await dashboard.getByRole('button',{name:'첫 채팅 채팅 열기',exact:true}).count(),0);
-  assert.deepEqual(errors,[]);console.log('PASS dashboard tabs, session navigation, per-chat drafts, goal attachment, chat execution, verification, reload and 390px layout');
+  assert.deepEqual(errors,[]);console.log('PASS session list and project summary, session navigation, per-chat drafts, goal attachment, chat execution, verification, reload and 390px layout');
  }finally{if(errors.length)console.error('Page errors:',errors);await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -34,7 +34,11 @@ import uvicorn
 from app.main import create_app
 listener = socket.socket(); listener.bind(('127.0.0.1', 0)); listener.listen()
 print('PORT', listener.getsockname()[1], flush=True)
-uvicorn.Server(uvicorn.Config(create_app(Path(sys.argv[1])/'ws'), log_level='error')).run(sockets=[listener])
+app = create_app(Path(sys.argv[1])/'ws')
+# The signed-in plan on this computer decides whether the composer may send, so never read the real account.
+for service in (app.state.codex_status, app.state.claude_status):
+    service.read = lambda *args, **kwargs: {'state': 'unavailable', 'limits': [], 'models': [], 'source': 'synthetic fixture'}
+uvicorn.Server(uvicorn.Config(app, log_level='error')).run(sockets=[listener])
 `;
 async function main(){
  let browser,server;

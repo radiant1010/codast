@@ -7,7 +7,8 @@ const {chromium}=require('playwright');
  try{
   const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   let failure='',held='',release;
-  const chats=[{id:'a',task:'A',count:0},{id:'b',task:'B',count:0}];
+  // The #chat/<id> route only accepts 32 hex digits.
+  const chats=[{id:'a'.repeat(32),task:'A',count:0},{id:'b'.repeat(32),task:'B',count:0}];
   await page.route('http://harness.test/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/')return route.fulfill({contentType:'text/html',body:fs.readFileSync('app/web/templates/index.html','utf8')});
@@ -17,7 +18,7 @@ const {chromium}=require('playwright');
     const [,name,resource]=match,key=name+'/'+resource;
     if(key===held){held='';await new Promise(done=>release=done);return route.fulfill({status:503,json:{detail:'delayed failure'}});}
     if(key===failure)return route.fulfill({status:503,json:{detail:'fixture unavailable'}});
-    const data={settings:{client:'codex',mode:'read-only',cwd:'.'},workspace:{path:'fixture/'+name},tasks:{tasks:chats},messages:{messages:[]},questions:{messages:[]},runs:{runs:[]},rules:{rules:[]},environment:{git:{state:'unavailable'},docker:{state:'unavailable'},ports:{values:[]}}};
+    const data={settings:{client:'codex',mode:'read-only',cwd:'.'},workspace:{path:'fixture/'+name},tasks:{tasks:chats},messages:{messages:[]},questions:{messages:[]},runs:{runs:[]},'work-items':{items:[]},rules:{rules:[]},environment:{git:{state:'unavailable'},docker:{state:'unavailable'},ports:{values:[]}}};
     return route.fulfill({json:data[resource]||{}});
    }
    const data={'/api/projects':{projects:['one','two']},'/api/onboarding':{status:'deferred'},'/api/notifications':{events:[],cursor:0,has_more:false},'/api/clients/codex/status':{models:[],limits:[]},'/api/session-overview':{sessions:[],running:[],usage:[]}};
@@ -81,7 +82,7 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('#text').inputValue(),'edited while questions failed');
   await open('A');await ready();assert.equal(await page.locator('#text').inputValue(),'typed during pending read');
   // A failed project remains escapable through the project selector.
-  failure='two/settings';await page.selectOption('#project','two');
+  failure='two/settings';await page.locator('#open-dashboard').click();await page.selectOption('#project','two');
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('프로젝트 조회 실패'));
   await page.selectOption('#project','one');await ready();
   assert.equal(await page.locator('#text').inputValue(),'typed during pending read');

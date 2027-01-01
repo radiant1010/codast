@@ -48,7 +48,7 @@ const {chromium}=require('playwright');
     assert.match(await page.locator('.native-thread-preview').textContent(),/후속 Claude/);
     await page.keyboard.press('Escape');
     await page.setViewportSize({width:1440,height:1000});
-    await page.selectOption('#project','search-two');await page.waitForFunction(()=>projectReady&&!chatLoading);
+    await page.locator('#open-dashboard').click();await page.selectOption('#project','search-two');await page.waitForFunction(()=>projectReady&&!chatLoading);
     await page.getByRole('button',{name:'대화 검색',exact:true}).click();
     await input.fill('보안정책');await input.press('Enter');
     await page.locator('#session-search-results').filter({hasText:'일치하는 대화가 없습니다'}).waitFor();

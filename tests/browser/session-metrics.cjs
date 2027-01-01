@@ -23,7 +23,7 @@ const {chromium}=require('playwright');
     '/api/projects/sample/workspace':{path:'C:/fixture/sample'},
     '/api/projects/sample/tasks':{tasks:[{task:'linked',id:'a'.repeat(32),count:0,status:'active'}]},
     '/api/projects/sample/environment':{git:{state:'available',branch:'test'},ports:{values:[]},docker:{state:'available',containers:[]}},
-    '/api/projects/sample/messages':{messages:[]},'/api/projects/sample/runs':{runs:[]},'/api/projects/sample/questions':{messages:[]},
+    '/api/projects/sample/messages':{messages:[]},'/api/projects/sample/runs':{runs:[]},'/api/projects/sample/work-items':{items:[]},'/api/projects/sample/questions':{messages:[]},
     '/api/projects/sample/rules':{rules:[]},'/api/projects/sample/materials':{materials:[]},
     '/api/projects/sample/guard':{level:'strong',privacy_mode:'replace',fields:[]},
    };
@@ -32,7 +32,7 @@ const {chromium}=require('playwright');
   await page.goto('http://harness.test/');
   await page.locator('#startup-loading').waitFor({state:'hidden'});
   await page.selectOption('#project','sample');
-  await page.locator('#task-list .task').first().click();
+  const openChat=()=>page.getByRole('button',{name:'linked 채팅 열기',exact:true}).click();await openChat();
   await page.waitForFunction(()=>document.querySelector('#execution-summary').textContent==='Codex / configured-model (기본)');
   assert.equal(await page.locator('#execution-model').inputValue(),'');
   assert.equal(await page.locator('#reasoning-effort option:checked').innerText(),'추론: 매우 높음 (기본)');
@@ -44,12 +44,17 @@ const {chromium}=require('playwright');
   await page.selectOption('#reasoning-effort','');
   fs.mkdirSync('docs/internal/screenshots',{recursive:true});
   await page.locator('#composer').screenshot({path:'docs/internal/screenshots/effort-grade-default.png'});
-  const table=page.locator('.compact-session-table');
-  await page.waitForFunction(()=>document.querySelector('.compact-session-table').textContent.includes('recorded-model'));
+  // The session list shows the context share of each AI; the session info tab holds the model and measurement.
+  const table=page.locator('.session-workspace-table'),info=page.locator('#session-info-panel'),tab=name=>page.getByRole('tab',{name,exact:true}).click();
+  await tab('세션 정보');await info.filter({hasText:'recorded-model'}).waitFor();
   assert.equal(await page.locator('#native-session').count(),0);
   assert.doesNotMatch(await page.locator('#workspace').innerText(),/session-a/);
-  assert.match(await table.innerText(),/25.0%/);
-  assert.match(await table.locator('tbody td').nth(2).getAttribute('title'),/25,000 \/ 100,000/);
+  assert.match(await info.innerText(),/컨텍스트\s+25\.0%/);
+  assert.ok((await info.innerText()).includes(await page.evaluate(()=>new Date('2026-01-02T00:00:00Z').toLocaleString())),'measurement time');
+  await page.locator('#open-dashboard').click();
+  assert.equal(await table.locator('tbody td').nth(4).innerText(),'25%');
+  assert.doesNotMatch(await page.locator('#workspace').innerText(),/session-a/);
+  await openChat();
   await page.locator('#execution-summary').click();
   await page.selectOption('#client','claude');
   await page.waitForFunction(()=>document.querySelector('#execution-summary').textContent==='Claude / 모델 확인 필요');
@@ -58,11 +63,13 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('#reasoning-effort option[value=max]').isDisabled(),true);
   overview.running=[{project:'sample',command:{client:'claude',task:'linked'},metadata:{session_id:'b'},cancellable:true,
     metrics:{execution_model:'live-model',context_usage:{used_tokens:0,window_tokens:1000}}}];
-  await page.getByRole('button',{name:'세션 현황 다시 조회',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('.compact-session-table').textContent.includes('live-model'));
-  assert.match(await table.innerText(),/0.0%/);
-  assert.match(await table.innerText(),/실행 중/);
-  assert.doesNotMatch(await table.innerText(),/미수집/);
+  await page.locator('#open-dashboard').click();await page.getByRole('button',{name:'세션 현황 다시 조회',exact:true}).click();
+  await table.getByText('Codex 25% / Claude 0%',{exact:true}).waitFor();
+  assert.match(await table.innerText(),/진행 중/);
+  await openChat();await tab('세션 정보');await info.filter({hasText:'live-model'}).waitFor();
+  assert.match(await info.innerText(),/live-model\s+컨텍스트\s+0\.0%/);
+  assert.doesNotMatch(await info.innerText(),/미수집|측정값 없음|정보 없음/);
+  await tab('대화');
   await page.waitForFunction(()=>document.querySelector('#execution-summary').textContent==='Claude / live-model (최근 실행)');
   assert.equal(await page.locator('#execution-model').inputValue(),'');
   for(const width of [1280,640]){

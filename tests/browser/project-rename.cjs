@@ -23,7 +23,7 @@ const {chromium}=require('playwright');
     const project=path.match(/^\/api\/projects\/(one|two)\/(.*)$/);
     if(project){
       const [,name,resource]=project;
-      const data={workspace:{path:'C:/fixture/'+name},settings:{client:'codex',mode:'read-only',cwd:'.',context_paths:[]},tasks:{tasks:[{id:chatId,task:'saved-chat',count:0,status:'active'}]},messages:{messages:[]},runs:{runs:[]},rules:{rules:[]},environment:{git:{state:'not_repository'},docker:{state:'not_installed'},ports:{values:[]}}};
+      const data={workspace:{path:'C:/fixture/'+name},settings:{client:'codex',mode:'read-only',cwd:'.',context_paths:[]},tasks:{tasks:[{id:chatId,task:'saved-chat',count:0,status:'active'}]},messages:{messages:[]},runs:{runs:[]},'work-items':{items:[]},rules:{rules:[]},environment:{git:{state:'not_repository'},docker:{state:'not_installed'},ports:{values:[]}}};
       return route.fulfill({json:data[resource]||{}});
     }
     const replies={'/api/onboarding':{status:'deferred'},'/api/session-overview':{sessions:[],running:[],usage:[]},'/api/notifications':{events:[{seq:1,run_id:'saved-run',project:'one',task:'saved-chat',chat_id:chatId,status:'completed'}],cursor:1,has_more:false},'/api/clients':{clients:[]}};
@@ -36,7 +36,8 @@ const {chromium}=require('playwright');
     await page.locator('#task-list button.task').click();await page.waitForFunction(()=>!chatLoading&&filter==='saved-chat');
     await page.locator('#text').fill('작성 중인 초안 유지');
     const before=await page.evaluate(()=>({key:window.chatState.identity('one',filter),epoch,path:document.querySelector('#workspace-root').value}));
-    await page.locator('#rename-project').click();assert.equal(await page.locator('#rename-project-name').inputValue(),'처음이름');
+    // Renaming lives on the session list; the open chat and its draft stay selected behind it.
+    await page.locator('#open-dashboard').click();await page.locator('#rename-project').click();assert.equal(await page.locator('#rename-project-name').inputValue(),'처음이름');
     await page.locator('#rename-project-name').fill('가상/잘못된이름');await page.locator('#save-project-name').click();
     assert.equal(requests.length,0);assert.match(await page.locator('#rename-project-status').innerText(),/프로젝트 이름 형식 오류/);
     await page.locator('#rename-project-name').fill('다른프로젝트');await page.locator('#save-project-name').click();
@@ -47,8 +48,9 @@ const {chromium}=require('playwright');
     assert.equal(await page.locator('#project option:checked').innerText(),'수정한프로젝트');
     assert.equal(await page.locator('#project').inputValue(),'one');assert.equal(await page.locator('#text').inputValue(),'작성 중인 초안 유지');
     assert.deepEqual(await page.evaluate(()=>({key:window.chatState.identity('one',filter),epoch,path:document.querySelector('#workspace-root').value})),before);
+    await page.getByRole('link',{name:'수정한프로젝트 프로젝트 요약 보기',exact:true}).click();
     await page.locator('.environment-project').filter({hasText:'수정한프로젝트'}).waitFor();
-    assert.match(await page.locator('#session-alerts').textContent(),/수정한프로젝트/);
+    assert.match(await page.locator('#system-alerts').textContent(),/수정한프로젝트/);
     await page.reload();await page.waitForFunction(()=>projectReady&&!chatLoading);
     assert.equal(await page.locator('#project option:checked').innerText(),'수정한프로젝트');assert.equal(await page.locator('#text').inputValue(),'작성 중인 초안 유지');
     await page.locator('#open-settings').click();await page.locator('a[href="#settings/projects"]').click();

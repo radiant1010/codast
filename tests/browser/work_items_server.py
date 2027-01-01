@@ -24,3 +24,6 @@ async def execute(self, context, cwd, mode, session=None):
 runtime.CliAdapter.execute = execute
 root = Path(os.environ['HARNESS_WORK_ITEM_TEST_ROOT'])
 app = create_app(root / 'projects', db_path=root / 'runs.sqlite3')
+# The signed-in plan on this computer decides whether the composer may send, so never read the real account.
+for service in (app.state.codex_status, app.state.claude_status):
+    service.read = lambda *args, **kwargs: {'state': 'unavailable', 'limits': [], 'models': [], 'source': 'synthetic fixture'}

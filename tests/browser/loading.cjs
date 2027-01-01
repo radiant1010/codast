@@ -4,7 +4,9 @@ const {chromium}=require('playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,channel:"msedge",args:["--unsafely-treat-insecure-origin-as-secure=http://harness.test"]});const page=await browser.newPage({viewport:{width:1440,height:1000}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const openStatus=async()=>{if(await page.locator('#workspace-status').getAttribute('open')===null)await page.locator('#workspace-status > summary').click();};
+ // Account and environment status live in the project summary, the project select on the session list.
+ const openStatus=async()=>{await page.locator('#nav-summary').click();await page.locator('#project-summary-page').waitFor();};
+ const openList=async()=>{await page.locator('#open-dashboard').click();await page.locator('#session-dashboard-page').waitFor();};
  let fail=false,hold=true,releaseEnvironment;const waiting=[];
  const chats={one:[{task:'one-chat',count:0,status:'active',pinned:0,archived:0}],two:[{task:'regular',count:0,status:'active',pinned:0,archived:0},{task:'other',count:0,status:'active',pinned:0,archived:0}]};
  for(const rows of Object.values(chats))for(const row of rows)row.id=require('node:crypto').randomBytes(16).toString('hex');
@@ -54,7 +56,7 @@ const {chromium}=require('playwright');
     if(name==='one')await new Promise(done=>releaseEnvironment=done);
     return route.fulfill({json:{git:{state:'available',branch:name,changed_entries:0},docker:{state:'available',containers:[]},ports:{values:[]}}});
    }
-   const data={settings:{client:'codex',mode:'read-only',cwd:'.',context_paths:['old-selected.txt']},workspace:{path:'C:/fixture/'+name},tasks:{tasks:[]},messages:{messages:[]},runs:{runs:[]},rules:{rules:[]},files:{files:[]}};
+   const data={settings:{client:'codex',mode:'read-only',cwd:'.',context_paths:['old-selected.txt']},workspace:{path:'C:/fixture/'+name},tasks:{tasks:[]},messages:{messages:[]},runs:{runs:[]},'work-items':{items:[]},rules:{rules:[]},files:{files:[]}};
    return route.fulfill({json:data[resource]||{}});
   }
   const replies={'/api/projects':{projects:['one','two']},'/api/onboarding':{status:'deferred'},'/api/session-overview':{sessions:[],running:[],usage:[{project:'two',client:'codex',task:'긴 채팅 이름의 세션 표시 확인',runs:1,running:0,input_reports:1,output_reports:1,input_tokens:20000,output_tokens:2810,last_started_at:'2026-09-18T12:00:00Z'}]}};
@@ -72,15 +74,15 @@ const {chromium}=require('playwright');
  assert.match(await page.locator('.codex-account-summary').innerText(),/25%/);
  fail=false;await page.getByRole('button',{name:'계정 정보 다시 조회',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.codex-account-summary .query-refresh').dataset.state==='ready');
- await page.selectOption('#project','one');
- await page.locator('#messages .empty').waitFor();
+ await openList();await page.selectOption('#project','one');
+ await page.locator('#messages .empty').waitFor({state:'attached'});
  assert.match(await page.locator('#messages').innerText(),/채팅을 선택하거나/);
  assert.equal(await page.locator('#composer').isVisible(),false);
  await page.locator('#task-list button.task',{hasText:'one-chat'}).click();
  await page.locator('#composer').waitFor({state:'visible'});
  await page.waitForFunction(()=>document.querySelector('#send').disabled===false);
  await page.fill('#text','draft while environment is pending');
- await page.selectOption('#project','two');
+ await openList();await page.selectOption('#project','two');
  await page.waitForFunction(()=>document.querySelector('.compact-environment .environment-value').textContent.startsWith('two'));
  assert.equal(typeof releaseEnvironment,'function');
  const oldResponse=page.waitForResponse('http://harness.test/api/projects/one/environment');releaseEnvironment();
@@ -110,7 +112,7 @@ const {chromium}=require('playwright');
  assert.equal(await page.getByRole('button',{name:'전체 채팅 기록',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'이전 미분류 기록',exact:true}).count(),0);
  await page.locator('#text').focus();await page.mouse.move(1000,900);
- const fill=await chatRow('renamed').evaluate(n=>({row:n.getBoundingClientRect().width,button:n.querySelector('.task').getBoundingClientRect().width}));
+ const fill=await chatRow('renamed').evaluate(n=>({row:n.clientWidth,button:n.querySelector('.task').getBoundingClientRect().width}));
  assert.equal(fill.button,fill.row);
  await chatRow('renamed').hover();
  const boxes=await chatRow('renamed').locator('.chat-row-actions button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
@@ -120,16 +122,19 @@ const {chromium}=require('playwright');
  assert.match(await page.locator('.account-table').innerText(),/주간 63%/);
  assert.match(await page.locator('.account-table').innerText(),/Claude\s+5시간 0%/);
  assert.deepEqual(await page.locator('.environment-table th').allTextContents(),['항목','상태','값']);
- for(const panel of ['.compact-session-panel','.codex-account-summary','.compact-environment']){
-  const result=await page.locator(panel).evaluate(node=>{
-   const head=node.querySelector('.compact-panel-head'),body=node.querySelector('.dashboard-body'),table=body.querySelector('tbody');
+ // Long tables scroll inside their own screen while the app bar stays in place.
+ const scrolls=async(screen,table)=>{
+  const result=await page.locator(screen).evaluate((node,table)=>{
+   const head=document.querySelector('#app-bar'),body=node.querySelector(table);
    const before=head.getBoundingClientRect().top;const clones=[];
-   for(let i=0;i<12;i++){const clone=table.firstElementChild.cloneNode(true);clones.push(clone);table.append(clone);}
-   body.scrollTop=100;const moved=body.scrollTop;const after=head.getBoundingClientRect().top;
-   clones.forEach(n=>n.remove());body.scrollTop=0;return {before,after,moved};
-  });
-  assert.equal(result.before,result.after);assert.ok(result.moved>0);
- }
+   for(let i=0;i<40;i++){const clone=body.firstElementChild.cloneNode(true);clones.push(clone);body.append(clone);}
+   node.scrollTop=100;const moved=node.scrollTop;const after=head.getBoundingClientRect().top,outer=document.documentElement.scrollTop;
+   clones.forEach(n=>n.remove());node.scrollTop=0;return {before,after,moved,outer};
+  },table);
+  assert.equal(result.before,result.after);assert.ok(result.moved>0);assert.equal(result.outer,0);
+ };
+ for(const table of ['.account-table tbody','.environment-table tbody'])await scrolls('#project-summary-page',table);
+ await openList();await scrolls('#session-dashboard-page','.session-workspace-table tbody');
  await page.getByRole('button',{name:'설정',exact:true}).click();
  await page.locator('#settings-page').waitFor({state:'visible'});
 
@@ -149,13 +154,15 @@ const {chromium}=require('playwright');
  await page.screenshot({path:'work/loading-ui-narrow.png',fullPage:true});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.locator('.compact-session-panel .dashboard-body').evaluate(n=>n.scrollWidth<=n.clientWidth),true);
- await page.fill('#text','홈 이동 후 복원할 초안');
- await page.locator('#toggle-sidebar').click();
- await page.getByRole('link',{name:'CODAST 홈으로'}).click();
- await page.locator('#welcome').waitFor({state:'visible'});
- assert.equal(await page.locator('#project').inputValue(),'');
+ const openRenamed=()=>page.getByRole('button',{name:'renamed 채팅 열기',exact:true}).click();
+ await openRenamed();await page.fill('#text','홈 이동 후 복원할 초안');
+ // The project root replaced the home screen: no project in the path, no composer, drafts kept.
+ await page.locator('#toggle-sidebar').click();await page.locator('#project-switcher').click();
+ await page.getByRole('button',{name:'전체 프로젝트 보기',exact:true}).click();
+ await page.locator('#projects-page').waitFor({state:'visible'});
+ assert.equal(await page.locator('#workspace-project').evaluate(n=>n.hidden),true);
  assert.equal(await page.locator('#composer').isVisible(),false);
- await page.locator('#toggle-sidebar').click();await page.selectOption('#project','two');await page.keyboard.press('Escape');
+ await page.getByRole('list',{name:'프로젝트 목록'}).getByRole('link',{name:'two',exact:true}).click();await openRenamed();
  await page.waitForFunction(()=>document.querySelector('#send').disabled===false);
  assert.equal(await page.locator('#text').inputValue(),'홈 이동 후 복원할 초안');
  await page.evaluate(()=>{
@@ -187,7 +194,7 @@ const {chromium}=require('playwright');
  await page.getByText('변경 후 저장 버튼을 누르세요.',{exact:true}).waitFor();
  await page.fill('#rulebook-content','내 작업 규정');
  const checkStyle=await page.locator('#rulebook-tree input[type=checkbox]').first().evaluate(n=>({radius:getComputedStyle(n).borderRadius,bg:getComputedStyle(n).backgroundColor,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height}));
- assert.deepEqual(checkStyle,{radius:'3.5px',bg:'rgb(13, 110, 253)',width:16,height:16});
+ assert.deepEqual(checkStyle,{radius:'3.5px',bg:'rgb(37, 99, 235)',width:16,height:16});
  await page.locator('#rulebook-tree input[type=checkbox]').first().focus();await page.keyboard.press('Space');
  assert.equal(await page.locator('#rulebook-tree input[type=checkbox]').first().isChecked(),false);
  await page.keyboard.press('Space');assert.equal(await page.locator('#rulebook-tree input[type=checkbox]').first().isChecked(),true);
@@ -315,18 +322,18 @@ const {chromium}=require('playwright');
  assert.equal(await page.locator('#text').inputValue(),'');
  notificationRows.push({seq:1,run_id:'completed-between-polls',project:'two',task:'renamed',status:'completed'});
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
- await page.waitForFunction(()=>document.querySelector('#session-notifications').textContent==='알림 1');
+ await page.waitForFunction(()=>document.querySelector('#notification-count').textContent==='1'&&document.querySelector('#session-notifications').getAttribute('aria-label')==='시스템 알림 1');
  await page.reload();await page.locator('#startup-loading').waitFor({state:'hidden'});
- await page.waitForFunction(()=>document.querySelector('#session-notifications').textContent==='알림 1');
- await openStatus();await page.locator('#session-notifications').click();assert.equal(await page.locator('#session-notifications').textContent(),'알림 0');
- assert.equal(await page.locator('#session-alerts button').count(),1);
+ await page.waitForFunction(()=>document.querySelector('#notification-count').textContent==='1'&&document.querySelector('#session-notifications').getAttribute('aria-label')==='시스템 알림 1');
+ await page.locator('#session-notifications').click();assert.equal(await page.locator('#session-notifications').getAttribute('aria-label'),'시스템 알림 0');
+ assert.equal(await page.locator('#system-alerts button').count(),1);
  notificationOffline=true;notificationRows.push({seq:2,run_id:'offline-failure',project:'two',task:'renamed',status:'failed'});
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await page.waitForFunction(()=>document.querySelector('#session-notifications').title.includes('알림을 불러오지 못했습니다'));
- assert.equal(await page.locator('#session-notifications').textContent(),'알림 0');
+ assert.equal(await page.locator('#session-notifications').getAttribute('aria-label'),'시스템 알림 0');
  notificationOffline=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
- await page.waitForFunction(()=>document.querySelector('#session-notifications').textContent==='알림 1');
- assert.equal(await page.locator('#session-alerts button').count(),2);
+ await page.waitForFunction(()=>document.querySelector('#notification-count').textContent==='1'&&document.querySelector('#session-notifications').getAttribute('aria-label')==='시스템 알림 1');
+ assert.equal(await page.locator('#system-alerts button').count(),2);
  questionMessage={id:'question-fixture',run_id:'question-fixture',task:'renamed',status:'completed',adapter:'codex',created_at:new Date().toISOString(),text:'ask',output:'question protocol',metadata:{question:{question:'파일 형식을 선택해 주세요.',choices:['CSV','JSON']}}};
  await page.reload();await page.locator('#startup-loading').waitFor({state:'hidden'});
  await page.getByRole('heading',{name:'사용자 답변 대기',exact:true}).waitFor();
