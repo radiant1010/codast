@@ -52,4 +52,3 @@ connections.local.json export-ignore
 .env.example -export-ignore
 .env.template -export-ignore
 .env.sonar.example -export-ignore
-/.githooks/* text eol=lf

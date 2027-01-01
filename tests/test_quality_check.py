@@ -1,41 +1,9 @@
-import io
 from pathlib import Path
 import subprocess
 
 import pytest
 
 import quality_check
-
-
-def test_push_checks_every_unique_tip_and_skips_deletions(monkeypatch, tmp_path):
-    first, second, deleted = 'a' * 40, 'b' * 40, '0' * 40
-    monkeypatch.setattr(quality_check.sys, 'stdin', io.StringIO(
-        f'refs/heads/main {first} refs/heads/main {second}\n'
-        f'refs/tags/v1 {first} refs/tags/v1 {deleted}\n'
-        f'refs/heads/other {second} refs/heads/other {deleted}\n'
-        f'(delete) {deleted} refs/heads/old {first}\n'
-    ))
-    checked = []
-    monkeypatch.setattr(quality_check, 'verify', lambda root, revision=None: checked.append(revision) or 0)
-    assert quality_check.pre_push(tmp_path) == 0
-    assert checked == [first, second]
-
-
-def test_push_stops_on_first_failure(monkeypatch, tmp_path):
-    monkeypatch.setattr(quality_check.sys, 'stdin', io.StringIO(
-        f'main {"a" * 40} main {"b" * 40}\nother {"b" * 40} other {"0" * 40}\n'
-    ))
-    checked = []
-    monkeypatch.setattr(quality_check, 'verify', lambda root, revision=None: checked.append(revision) or 9)
-    assert quality_check.pre_push(tmp_path) == 9
-    assert checked == ['a' * 40]
-
-
-@pytest.mark.parametrize('line', ['bad input', 'main HEAD main ' + '0' * 40])
-def test_push_rejects_invalid_input(monkeypatch, tmp_path, line):
-    monkeypatch.setattr(quality_check.sys, 'stdin', io.StringIO(line))
-    with pytest.raises(ValueError, match='pre-push'):
-        quality_check.pre_push(tmp_path)
 
 
 @pytest.mark.parametrize('failed_step', ['pytest', 'coverage'])
@@ -64,7 +32,7 @@ def test_test_failure_prevents_scanner_upload(monkeypatch, tmp_path, failed_step
     assert any('pytest' in command for command in called)
 
 
-def test_missing_coverage_configuration_blocks_old_commits(monkeypatch, tmp_path):
+def test_missing_coverage_configuration_is_reported(monkeypatch, tmp_path):
     from contextlib import contextmanager
 
     (tmp_path / 'pyproject.toml').write_text('[project]\nname="fixture"\n', encoding='utf-8')
@@ -73,8 +41,8 @@ def test_missing_coverage_configuration_blocks_old_commits(monkeypatch, tmp_path
         yield tmp_path
     monkeypatch.setattr(quality_check, 'source_snapshot', snapshot)
     monkeypatch.setattr(quality_check, 'check_server', lambda: None)
-    with pytest.raises(RuntimeError, match='Commit the local quality'):
-        quality_check.verify(tmp_path, 'a' * 40)
+    with pytest.raises(RuntimeError, match='no coverage configuration'):
+        quality_check.verify(tmp_path)
 
 
 @pytest.mark.parametrize('node_fails', [False, True], ids=['node-passes', 'node-fails'])

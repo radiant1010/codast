@@ -77,19 +77,6 @@ def test_refuses_paths_resolved_through_links(repository, monkeypatch):
         scan(repository)
 
 
-def test_revision_snapshot_uses_commit_not_dirty_working_files(repository):
-    import scan_sonar
-
-    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repository, text=True).strip()
-    (repository / 'app.py').write_text('dirty = True\n', encoding='utf-8')
-    (repository / 'uncommitted.py').write_text('not_pushed = True\n', encoding='utf-8')
-    with scan_sonar.source_snapshot(repository, revision) as snapshot:
-        assert (snapshot / 'app.py').read_text() == 'original = True\n'
-        assert not (snapshot / 'uncommitted.py').exists()
-        assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=snapshot, text=True).strip() == revision
-    assert (repository / 'app.py').read_text() == 'dirty = True\n'
-
-
 def test_scanner_copies_only_requested_coverage_report(repository, monkeypatch):
     import scan_sonar
 

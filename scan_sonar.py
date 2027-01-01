@@ -19,7 +19,7 @@ def reject_ignored_tracked_files(project):
 
 
 @contextmanager
-def source_snapshot(project: Path, revision=None):
+def source_snapshot(project: Path):
     project = project.resolve()
     # shortcut: Python analyzer 5.32 walks ignored folders; remove snapshots once fixed upstream.
     with tempfile.TemporaryDirectory(prefix='codast-sonar-') as temporary:
@@ -31,38 +31,25 @@ def source_snapshot(project: Path, revision=None):
             ['git', 'clone', '--quiet', '--no-hardlinks', '--no-checkout', str(project), str(snapshot)],
             check=True,
         )
-        commit = 'HEAD'
-        if revision:
-            commit = subprocess.check_output(
-                ['git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}'],
-                cwd=snapshot, text=True,
-            ).strip()
-        subprocess.run(['git', 'reset', '--mixed', '--quiet', commit], cwd=snapshot, check=True)
-        if revision:
-            entries = subprocess.check_output(['git', 'ls-files', '--stage', '-z'], cwd=snapshot)
-            if any(entry and entry[:6] not in (b'100644', b'100755') for entry in entries.split(b'\0')):
-                raise RuntimeError('Linked paths and submodules are not supported.')
-            subprocess.run(['git', 'checkout-index', '--all'], cwd=snapshot, check=True)
-            reject_ignored_tracked_files(snapshot)
-        else:
-            reject_ignored_tracked_files(project)
-            listed = subprocess.check_output(
-                ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=project,
-            )
-            for raw in dict.fromkeys(listed.split(b'\0')):
-                if not raw:
-                    continue
-                relative = Path(os.fsdecode(raw))
-                source = project / relative
-                if source.is_symlink() or source.resolve() != source:
-                    raise RuntimeError(f'Linked paths are not supported: {relative}')
-                if not source.exists():
-                    continue
-                if not source.is_file():
-                    raise RuntimeError(f'Expected a file, not a submodule or directory: {relative}')
-                destination = snapshot / relative
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, destination)
+        subprocess.run(['git', 'reset', '--mixed', '--quiet', 'HEAD'], cwd=snapshot, check=True)
+        reject_ignored_tracked_files(project)
+        listed = subprocess.check_output(
+            ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=project,
+        )
+        for raw in dict.fromkeys(listed.split(b'\0')):
+            if not raw:
+                continue
+            relative = Path(os.fsdecode(raw))
+            source = project / relative
+            if source.is_symlink() or source.resolve() != source:
+                raise RuntimeError(f'Linked paths are not supported: {relative}')
+            if not source.exists():
+                continue
+            if not source.is_file():
+                raise RuntimeError(f'Expected a file, not a submodule or directory: {relative}')
+            destination = snapshot / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
         yield snapshot
 
 
