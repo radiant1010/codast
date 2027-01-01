@@ -63,13 +63,72 @@ def metadata(folder):
                 for path in islice(root.glob(pattern), 100) if path.resolve().is_relative_to(root)})
         except OSError:
             pass
-    servers = read('.mcp.json')
+    servers = read('.mcp.json') or read('mcp_config.json')
     servers = servers.get('mcpServers', servers)
-    hooks = read('hooks/hooks.json').get('hooks', {})
+    hooks_doc = read('hooks/hooks.json') or read('hooks.json')
+    hooks = hooks_doc.get('hooks', hooks_doc)
     for kind, values in (('mcp', servers), ('hooks', hooks)):
         if isinstance(values, dict):
             result['components'][kind] = sorted(str(key)[:120] for key in list(values)[:100])
     return result
+
+
+def _read_json_file(path, limit=262144):
+    try:
+        with path.open(encoding='utf-8') as stream:
+            raw = stream.read(limit + 1)
+        data = json.loads(raw) if len(raw) <= limit else {}
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def antigravity_inventory(cwd, home=None):
+    base_home = Path(home).resolve() if home is not None else Path.home().resolve()
+    config = _read_json_file(base_home / '.gemini' / 'config' / 'config.json')
+    configured = config.get('plugins') if isinstance(config.get('plugins'), dict) else {}
+    reason = 'Antigravity 플러그인의 활성화, 업데이트, 제거는 Antigravity 앱의 플러그인 관리자에서 변경하세요.'
+    actions = {'enable': False, 'disable': False, 'update': False, 'remove': False}
+    roots = (('user', base_home / '.gemini' / 'config' / 'plugins'), ('project', Path(cwd).resolve() / '.gemini' / 'plugins'))
+    items = []
+    for scope, plugins_dir in roots:
+        if not plugins_dir.is_dir():
+            continue
+        for entry in sorted(islice(plugins_dir.iterdir(), 200), key=lambda p: p.name.lower()):
+            if not entry.is_dir():
+                continue
+            resolved = entry.resolve()
+            if not resolved.is_relative_to(plugins_dir.resolve()):
+                continue
+            manifest = _read_json_file(resolved / 'plugin.json')
+            state = configured.get(entry.name) if scope == 'user' and isinstance(configured.get(entry.name), dict) else {}
+            enabled = state.get('enabled') if isinstance(state.get('enabled'), bool) else None
+            marketplace = state.get('installedFrom') if isinstance(state.get('installedFrom'), str) else ''
+            if not marketplace and isinstance(manifest.get('category'), str):
+                marketplace = manifest['category']
+            name = manifest.get('displayName') or manifest.get('name') or entry.name
+            version = manifest.get('version') or '확인 불가'
+            identity = entry.name if re.fullmatch(SELECTOR, entry.name) else hashlib.sha256(entry.name.encode()).hexdigest()[:16]
+            digest_input = [str(cwd), scope, identity, str(version), enabled]
+            item = {
+                'id': identity,
+                'name': str(name)[:200],
+                'version': str(version)[:100],
+                'scope': scope,
+                'enabled': enabled,
+                'marketplace': str(marketplace)[:200],
+                'actions': dict(actions),
+                'reason': reason,
+                'revision': hashlib.sha256(json.dumps(digest_input, sort_keys=True).encode()).hexdigest(),
+            }
+            item.update(metadata(str(resolved)))
+            items.append(item)
+    return {
+        'client': 'antigravity',
+        'plugins': items,
+        'source': 'local_config',
+        'note': 'Antigravity 로컬 플러그인 폴더에서 확인한 설치 목록입니다. 활성화와 제거는 Antigravity 앱에서 관리합니다.',
+    }
 
 
 def normalize(client, data, cwd):
@@ -110,7 +169,7 @@ def normalize(client, data, cwd):
 
 class Plugins:
     def __init__(self):
-        self.locks = {client: asyncio.Lock() for client in ('codex', 'claude')}
+        self.locks = {client: asyncio.Lock() for client in ('codex', 'claude', 'antigravity')}
 
     async def run(self, path, args, cwd, timeout=25):
         try:
@@ -188,12 +247,17 @@ class Plugins:
                 'source': 'native_cli', 'note': '현재 프로젝트에서 CLI가 조회한 설치 상태입니다. 데스크톱 앱의 연결 목록과 다를 수 있습니다.'}
 
     async def read(self, client, configured, cwd):
+        if client == 'antigravity':
+            async with self.locks[client]:
+                return await asyncio.to_thread(antigravity_inventory, cwd)
         path = await asyncio.to_thread(cli.executable, client, configured)
         async with self.locks[client]:
             return await self.inventory(client, path, cwd)
 
     async def change(self, client, configured, cwd, body):
         from fastapi import HTTPException
+        if client == 'antigravity':
+            raise PermissionError('Antigravity 플러그인의 활성화, 업데이트, 제거는 Antigravity 앱의 플러그인 관리자에서 변경하세요.')
         path = await asyncio.to_thread(cli.executable, client, configured)
         async with self.locks[client]:
             before = await self.inventory(client, path, cwd)

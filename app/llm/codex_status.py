@@ -97,18 +97,14 @@ def query_readonly(path, requests, *, max_response_bytes=16 * 1024 * 1024):
 
 def normalize(models, limits):
     """Allowlist public fields; account identifiers/credits/errors never reach the UI."""
-    result = {'models': [], 'limits': [], 'models_state': 'unavailable', 'limits_state': 'unavailable'}
-    if 'result' in models:
-        result['models_state'] = 'available'
-        for row in models['result'].get('data', []):
-            public = {key: row.get(key) for key in ('id', 'model', 'displayName', 'isDefault', 'defaultReasoningEffort')}
-            public['supportedReasoningEfforts'] = [
-                {key: effort.get(key) for key in ('reasoningEffort', 'description')}
-                for effort in row.get('supportedReasoningEfforts', []) if isinstance(effort, dict)]
-            result['models'].append(public)
-        result['models_has_more'] = bool(models['result'].get('nextCursor'))
+    result = {'models': [], 'limits': [], 'models_state': 'unavailable', 'limits_state': 'unavailable', 'plan_type': None}
+    plan_type = None
     if 'result' in limits:
         data = limits['result']
+        raw_plan = (data.get('rateLimits') or {}).get('planType') if isinstance(data.get('rateLimits'), dict) else None
+        if isinstance(raw_plan, str) and raw_plan.strip():
+            plan_type = raw_plan.strip().lower()
+            result['plan_type'] = plan_type
         buckets = data.get('rateLimitsByLimitId') or {'codex': data.get('rateLimits')}
         for identity, bucket in buckets.items():
             if not isinstance(bucket, dict):
@@ -121,6 +117,20 @@ def normalize(models, limits):
                                          'window': name, **{key: window.get(key) for key in
                                          ('usedPercent', 'windowDurationMins', 'resetsAt')}})
         result['limits_state'] = 'available' if result['limits'] else 'unavailable'
+    is_free = plan_type == 'free'
+    if 'result' in models:
+        result['models_state'] = 'available'
+        for row in models['result'].get('data', []):
+            public = {key: row.get(key) for key in ('id', 'model', 'displayName', 'isDefault', 'defaultReasoningEffort')}
+            public['supportedReasoningEfforts'] = [
+                {key: effort.get(key) for key in ('reasoningEffort', 'description')}
+                for effort in row.get('supportedReasoningEfforts', []) if isinstance(effort, dict)]
+            locked = is_free or bool(row.get('upgrade')) or bool(row.get('availabilityNux'))
+            public['available'] = not locked
+            if locked:
+                public['unavailableReason'] = '무료 플랜 (결제 필요)' if is_free else '상위 플랜 필요'
+            result['models'].append(public)
+        result['models_has_more'] = bool(models['result'].get('nextCursor'))
     return result
 
 

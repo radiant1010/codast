@@ -148,6 +148,7 @@
     function close(restoreFocus=true){
       if(ideDialog.open)ideDialog.close();
       revision++;panel.hidden=true;
+      window.dispatchEvent(new CustomEvent('code-viewer-toggled',{detail:{open:false}}));
       if(restoreFocus&&opener?.isConnected)opener.focus();
     }
     const closeButton=control('코드 보기 닫기',close,'close');
@@ -282,6 +283,7 @@
       if(project!==$('project').value)projectChanged();
       const g=generation,r=++revision;lastReference=reference;if(source)opener=source;
       panel.hidden=false;clearCode();heading.focus({preventScroll:true});
+      window.dispatchEvent(new CustomEvent('code-viewer-toggled',{detail:{open:true}}));
       if(!project){status.textContent='프로젝트를 선택하세요.';return;}
       status.textContent='파일을 불러오는 중입니다.';
       if(!ideLoaded)void run(loadIde);
@@ -309,6 +311,22 @@
       if(event.detail.project!==project)return;
       projectIde=event.detail.ide;ideLoaded=true;ideTicket++;updateIde();
     });
-    resetTree();window.codeViewer={open,projectChanged};
+    async function toggle(source=null){
+      if(!panel.hidden){
+        panel.hidden=true;panel.classList.remove('is-expanded');
+        window.dispatchEvent(new CustomEvent('code-viewer-toggled',{detail:{open:false}}));
+        return;
+      }
+      if(project!==$('project').value)projectChanged();
+      if(source)opener=source;
+      panel.hidden=false;setTree(true);
+      window.dispatchEvent(new CustomEvent('code-viewer-toggled',{detail:{open:true}}));
+      if(!project){status.textContent='프로젝트를 선택하세요.';return;}
+      if(!ideLoaded)void run(loadIde);
+      if(!current&&!code.children.length)code.append(el('p','왼쪽 폴더 트리에서 파일을 선택하면 코드와 줄 번호를 확인할 수 있습니다.','code-empty-hint'));
+      if(!folders.get('')?.loaded)await run(()=>loadFolder(''));
+      heading.focus({preventScroll:true});
+    }
+    resetTree();window.codeViewer={open,toggle,isOpen:()=>!panel.hidden,projectChanged};
   });
 })();

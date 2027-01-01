@@ -9,7 +9,7 @@
   const page=el('section'),intro=el('p','텍스트 변환으로 첨부한 파일과 직접 입력해 보내는 글에 개인정보와 비밀 키 보호 설정을 적용합니다. 글에서 찾으면 보내기 전에 멈추고 확인합니다. 원본 파일, 이전 대화, 작업 규칙과 에이전트가 직접 읽는 파일은 적용 대상이 아니며, 설정을 바꿔도 이미 보낸 정보는 회수되지 않습니다.','hint');
   const badge=el('span',undefined,'hint'),toolbar=el('div',undefined,'attachment-toolbar'),chips=el('div',undefined,'attachment-chips');chips.id='attachment-chips';
   const icon=iconButton,labelled=(kind,label,fn)=>{const node=icon(kind,label,fn);node.classList.replace('action-icon','button-with-icon');node.append(label);return node;};
-  $('text').before(chips);$('composer-toolbar').prepend(toolbar);
+  $('text').before(toolbar,chips);
   const form=el('form',undefined,'modal-form'),levelLabel=el('label','비밀 키와 비밀번호'),level=el('select');level.id='guard-level';levelLabel.htmlFor=level.id;
   for(const [value,label] of Object.entries({strong:'가리기 (개인키 첨부 차단)',allow:'원본 그대로 전송'})){const opt=el('option',label);opt.value=value;level.append(opt);}
   const privacyLabel=el('label','개인정보 처리 방식'),privacy=el('select'),privacyHint=el('p',undefined,'hint');privacy.id='guard-privacy-mode';privacyLabel.htmlFor=privacy.id;

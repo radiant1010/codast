@@ -200,10 +200,20 @@ function messageCard(m,b){
   if(questionInfo.guard&&window.materialGuard)card.append(window.materialGuard.historyAttachments(questionInfo.guard,b),window.materialGuard.auditCard(questionInfo.guard));
   if(m.run_id){
     const answer=el('div',undefined,'answer'),info=metadata(m.metadata);
+    answer.dataset.client=m.adapter||'';answer.dataset.status=m.status||'';
     const detail=el('details',undefined,'run-details'),detailBody=el('div',undefined,'run-details-body'),log=el('div',undefined,'stream');
     if(m.status==='running'&&window.runRuntime){log.runtime=window.runRuntime.create(m.run_id);answer.append(log.runtime.node);}
     const state=m.status==='running'?runningLabel:awaitingAnswer?'답변 대기':statusNames[m.status];
     const tokens=tokenCount(info.usage,m.adapter),agent={codex:'Codex',claude:'Claude',antigravity:'Antigravity'}[m.adapter]||m.adapter||'클라이언트';
+    const head=el('div',undefined,'answer-head'),agentPill=el('span',agent,'answer-agent-pill'),statePill=el('span',state,'answer-status-pill'),metrics=el('div',undefined,'answer-metrics');
+    agentPill.dataset.client=m.adapter||'';statePill.dataset.status=awaitingAnswer?'question':m.status||'';
+    head.append(agentPill,statePill);
+    const modelName=info.execution_model||info.requested_model;
+    if(modelName)head.append(el('span',modelName,'answer-meta-chip wf-mono'));
+    if(info.elapsed_seconds!==undefined)metrics.append(el('span',info.elapsed_seconds+'초','answer-meta-chip'));
+    if(tokens!==null)metrics.append(el('span',tokens.toLocaleString('ko-KR')+' 토큰','answer-meta-chip'));
+    if(metrics.children.length)head.append(metrics);
+    answer.append(head);
     const summary=el('summary',agent+', '+state+(info.elapsed_seconds!==undefined?', '+info.elapsed_seconds+'초':'')+', '+(tokens===null?'토큰 사용량 미수신':'토큰 사용량 '+tokens.toLocaleString('ko-KR')+'개'),'state '+m.status);
     summary.title='실행 과정과 사용량 펼치기';
     detail.append(summary,detailBody);

@@ -141,3 +141,26 @@ def test_failures_are_states_not_errors(monkeypatch):
         return CodexStatus(query=query).read()['state']
     monkeypatch.setattr('app.llm.codex_status.executable', lambda client, path: path)
     assert failing(OSError('private')) == failing(TimeoutError()) == 'error' and failing(FileNotFoundError()) == 'not_installed'
+
+
+def test_normalize_disables_free_plan_and_upgrade_locked_models():
+    free = normalize(
+        {'result': {'data': [{'id': 'm1', 'model': 'gpt-6-luna', 'displayName': 'GPT-6-Luna', 'isDefault': True}]}},
+        {'result': {'rateLimits': {'planType': 'free', 'primary': {'usedPercent': 0}}}},
+    )
+    assert free['plan_type'] == 'free'
+    assert free['models'][0]['available'] is False
+    assert free['models'][0]['unavailableReason'] == '무료 플랜 (결제 필요)'
+
+    paid = normalize(
+        {'result': {'data': [
+            {'id': 'm1', 'model': 'gpt-6-luna', 'displayName': 'GPT-6-Luna'},
+            {'id': 'm2', 'model': 'gpt-pro', 'displayName': 'GPT-Pro', 'upgrade': {'tier': 'pro'}},
+        ]}},
+        {'result': {'rateLimits': {'planType': 'plus', 'primary': {'usedPercent': 10}}}},
+    )
+    assert paid['plan_type'] == 'plus'
+    assert paid['models'][0]['available'] is True
+    assert 'unavailableReason' not in paid['models'][0]
+    assert paid['models'][1]['available'] is False
+    assert paid['models'][1]['unavailableReason'] == '상위 플랜 필요'

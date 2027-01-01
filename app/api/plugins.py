@@ -7,7 +7,7 @@ from app.llm.plugins import SELECTOR
 from app.models.schemas import StrictModel
 
 router = APIRouter(prefix='/api/projects/{name}/plugins')
-Client = Literal['codex', 'claude']
+Client = Literal['codex', 'claude', 'antigravity']
 
 
 class PluginChange(StrictModel):

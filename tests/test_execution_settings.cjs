@@ -174,15 +174,47 @@ test('Codex does not validate or retain a hidden Claude preference',async()=>{
   assert.equal(ui.settings.selectedReasoningSettings().ultracode,null);
 });
 
-test('Antigravity offers its own efforts on the CLI default model without asking the server for a list',async()=>{
-  const ui=screen(async path=>assert.fail('unexpected request '+path));
-  ui.nodes.client.value='antigravity';await ui.settings.loadModelChoices(null,'high');
-  assert.equal(ui.nodes['execution-summary'].textContent,'Antigravity / CLI 기본 모델');
-  assert.match(ui.nodes['execution-hint'].textContent,/Antigravity CLI/);
-  assert.deepEqual(ui.nodes['reasoning-effort'].options.filter(o=>!o.disabled).map(o=>o.value),['','low','medium','high','xhigh','max']);
-  assert.equal(ui.settings.selectedReasoningSettings().reasoning_effort,'high');
-  assert.doesNotThrow(()=>ui.settings.validateExecutionSettings());
-  await ui.settings.loadModelChoices('gemini-saved');assert.equal(ui.settings.selectedConfiguredModel(),'gemini-saved');
+test('Antigravity loads live models when available and falls back to the CLI default model on failure',async()=>{
+  const seen=[];
+  const live=screen(async path=>{
+    seen.push(path);
+    return {state:'available',models:[row('gemini-4-neon-high',['low','medium','high','xhigh','max'],{displayName:'Gemini Neon (High)'})]};
+  });
+  live.nodes.client.value='antigravity';await live.settings.loadModelChoices('gemini-4-neon-high','high');
+  assert.deepEqual(seen,['/clients/antigravity/options']);
+  assert.equal(live.nodes['execution-summary'].textContent,'Antigravity / Gemini Neon (High)');
+  assert.equal(live.settings.selectedConfiguredModel(),'gemini-4-neon-high');
+  assert.deepEqual(live.nodes['reasoning-effort'].options.filter(o=>!o.disabled).map(o=>o.value),['','low','medium','high','xhigh','max']);
+  assert.doesNotThrow(()=>live.settings.validateExecutionSettings());
+
+  const fallback=screen(async()=>{throw Error('missing');});
+  fallback.nodes.client.value='antigravity';await fallback.settings.loadModelChoices(null,'high');
+  assert.equal(fallback.nodes['execution-summary'].textContent,'Antigravity / CLI 기본 모델');
+  assert.match(fallback.nodes['execution-hint'].textContent,/Antigravity CLI/);
+  assert.deepEqual(fallback.nodes['reasoning-effort'].options.filter(o=>!o.disabled).map(o=>o.value),['','low','medium','high','xhigh','max']);
+  assert.equal(fallback.settings.selectedReasoningSettings().reasoning_effort,'high');
+  assert.doesNotThrow(()=>fallback.settings.validateExecutionSettings());
+  await fallback.settings.loadModelChoices('gemini-saved');assert.equal(fallback.settings.selectedConfiguredModel(),'gemini-saved');
+});
+
+test('unpaid free plan disables models, labels the summary, and blocks execution',async()=>{
+  const ui=screen(async()=>({
+    plan_type:'free',default_model:'gpt-6-astra',
+    models:[row('gpt-6-luna',['high'],{available:false,unavailableReason:'무료 플랜 (결제 필요)'})],
+  }));
+  await ui.settings.loadModelChoices();
+  assert.equal(ui.nodes['execution-summary'].textContent,'Codex / 무료 플랜 (결제 필요)');
+  assert.equal(ui.nodes['execution-model'].options[1].disabled,true);
+  assert.throws(ui.settings.validateExecutionSettings,/무료 플랜/);
+
+  const unauth=screen(async()=>({
+    plan_type:'unauthenticated',version:'2.1.300',ultracode:true,
+    models:[row('claude-opus-5-5',['high'],{available:false,unavailableReason:'로그인 필요'})],
+  }));
+  unauth.nodes.client.value='claude';
+  await unauth.settings.loadModelChoices();
+  assert.equal(unauth.nodes['execution-summary'].textContent,'Claude / 로그인 필요');
+  assert.throws(unauth.settings.validateExecutionSettings,/로그인 필요/);
 });
 
 for(const [command,matches] of [['/agy 요청',true],['/antigravity 요청',true],['/claude 요청',false]])test(command+' uses the Antigravity settings only when it names Antigravity',async()=>{
