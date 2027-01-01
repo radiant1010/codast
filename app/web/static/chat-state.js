@@ -11,11 +11,18 @@
   const id=(name,task)=>chatId(name,task)?'@'+chatId(name,task):JSON.stringify(task);
   const fingerprint=payload=>JSON.stringify(Object.fromEntries(Object.entries({material_ids:[],reasoning_effort:null,ultracode:null,...payload,...(payload.chat_id?{task:''}:{})}).sort(([a],[b])=>a.localeCompare(b))));
   function persist(){try{localStorage.setItem(key,JSON.stringify(data));sessionStorage.removeItem(key);}catch{notice('브라우저 저장이 불가능합니다. 이 탭에서만 작성 내용을 유지합니다.',true);}}
+  function isMessagesHidden(){const node=$('messages');return typeof node?.clientHeight==='number'&&node.clientHeight===0;}
   function capture(){return {text:$('text').value,client:$('client').value,model:window.selectedConfiguredModel?.()||null,
     ...window.selectedReasoningSettings?.(),
     cwd:$('cwd').value,mode:$('mode').value,paths:selectedPaths(),fresh:$('fresh').checked,
     material_ids:window.materialGuard?.selected()||[],action:$('action').value,offset,scroll:$('messages').scrollTop};}
-  function save(){if(!ready||!active)return;const state=capture();if(pendingScroll!==null)state.scroll=pendingScroll;project(active.project).chats[id(active.project,active.task)]=state;persist();}
+  function save(){
+    if(!ready||!active)return;
+    const state=capture(),chats=project(active.project).chats,slot=id(active.project,active.task);
+    if(pendingScroll!==null)state.scroll=pendingScroll;
+    else if(isMessagesHidden()&&typeof chats[slot]?.scroll==='number')state.scroll=chats[slot].scroll;
+    chats[slot]=state;persist();
+  }
   window.chatState={
     save,
     identity:chatId,
@@ -66,7 +73,16 @@
       pendingScroll=state.scroll;ready=true;
       return {state,current};
     },
-    finish(result){if(!result||active!==result.current)return;ready=true;$('messages').scrollTop=result.state.scroll;pendingScroll=null;actionHint();save();},
+    finish(result){
+      if(!result||active!==result.current)return;
+      ready=true;
+      if(isMessagesHidden()){pendingScroll=result.state.scroll;actionHint();save();return;}
+      $('messages').scrollTop=result.state.scroll;pendingScroll=null;actionHint();save();
+    },
+    applyPendingScroll(){
+      if(!ready||pendingScroll===null||isMessagesHidden())return;
+      $('messages').scrollTop=pendingScroll;pendingScroll=null;
+    },
     seed(name,task,state){project(name).chats[id(name,task)]={...state,text:'',offset:0,scroll:0};persist();},
     checkRename(name,oldTask,newTask){save();const p=project(name);if(oldTask!==newTask&&Object.hasOwn(p.chats,id(name,newTask)))throw Error('같은 이름의 채팅 초안이 있습니다. 다른 이름을 입력하세요.');},
     rename(name,oldTask,newTask){

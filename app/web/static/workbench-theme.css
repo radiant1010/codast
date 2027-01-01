@@ -1,0 +1,1333 @@
+/* Codast unified 4-theme workbench layer (Stitch-aligned, zero legacy color leaks). */
+
+.codast-theme-switching *,
+.codast-theme-switching *::before,
+.codast-theme-switching *::after {
+  transition: none !important;
+}
+
+/* 1. Base surfaces, typography, and control hierarchy */
+html,
+body,
+#workspace,
+#console,
+.settings-page,
+.session-dashboard-page,
+.work-items-page {
+  background: var(--codast-surface);
+  color: var(--codast-text);
+  font-family: var(--bs-font-sans-serif);
+}
+
+button,
+input,
+select,
+textarea,
+dialog,
+.session-drawer,
+.account-limit,
+#workspace-dialog {
+  color: var(--codast-text);
+  border-color: var(--codast-border);
+}
+
+button,
+.btn,
+.btn-outline-secondary {
+  background: var(--codast-surface-container);
+  color: var(--codast-text);
+  border-color: var(--codast-border);
+}
+
+#workspace button.btn-outline-secondary,
+.settings-page button.btn-outline-secondary,
+dialog button.btn-outline-secondary {
+  color: var(--codast-text);
+  border-color: var(--codast-border);
+}
+
+#app-bar button,
+#app-bar .app-bar-actions > button,
+#workspace #app-bar #toggle-sidebar,
+.session-tabs button,
+.session-workspace-table .session-title-link,
+.session-current-goal,
+.workspace-menu > button,
+#workspace #task-list .task,
+.settings-layout > nav .workspace-menu > button {
+  background: transparent;
+  color: var(--codast-text);
+}
+
+#app-bar .app-bar-actions > button:not(.theme-menu-toggle):not(.theme-option-btn),
+#workspace #app-bar #toggle-sidebar {
+  border-color: transparent;
+}
+
+.settings-layout > nav .workspace-menu > button {
+  color: var(--codast-muted);
+}
+
+.settings-layout > nav .workspace-menu > button:hover {
+  color: var(--codast-text);
+}
+
+.dashboard-body thead,
+.session-dashboard-page .session-workspace-table thead th,
+.session-dashboard-page .dashboard-table thead th {
+  background: var(--codast-surface-low);
+  color: var(--codast-muted);
+  border-bottom: 1px solid var(--codast-border);
+}
+
+.session-dashboard-page .session-workspace-table td,
+.session-dashboard-page .dashboard-table td {
+  color: var(--codast-text);
+  border-bottom-color: var(--codast-border);
+}
+
+.session-dashboard-page .session-workspace-table .session-title-link {
+  color: var(--codast-text);
+  background: transparent;
+  border: 0;
+}
+
+.session-dashboard-page .session-workspace-table .session-title-link:hover {
+  color: var(--codast-accent);
+  background: transparent;
+}
+
+.compact-session-table button {
+  color: var(--codast-accent);
+}
+
+.settings-layout > nav > .settings-back,
+#plugins-panel > button:first-child,
+.plugin-toolbar button,
+.plugin-more > summary,
+.plugin-menu button,
+.tool-toolbar button,
+.tool-client button,
+.session-pagination > button {
+  background: var(--codast-surface-container);
+  color: var(--codast-text);
+  border: 1px solid var(--codast-border);
+}
+
+.settings-layout > nav > .settings-back:hover,
+#plugins-panel > button:first-child:hover,
+.plugin-toolbar button:hover,
+.plugin-more > summary:hover,
+.plugin-menu button:hover,
+.tool-toolbar button:hover,
+.tool-client button:hover,
+.session-pagination > button:hover {
+  background: var(--codast-surface-high);
+  border-color: var(--codast-border-strong);
+  color: var(--codast-text);
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background: var(--codast-surface-container);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-text);
+  border-radius: var(--codast-radius);
+}
+
+select option,
+select optgroup {
+  background-color: var(--codast-surface-container);
+  color: var(--codast-text);
+}
+
+select option:disabled {
+  color: var(--codast-muted);
+}
+
+button:hover:not(:disabled) {
+  background: var(--codast-surface-high);
+  border-color: var(--codast-border-strong);
+  color: var(--codast-text);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--codast-text);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: var(--codast-border);
+  --bs-btn-hover-color: var(--codast-text);
+  --bs-btn-hover-bg: var(--codast-surface-high);
+  --bs-btn-hover-border-color: var(--codast-border-strong);
+  --bs-btn-active-color: var(--codast-text);
+  --bs-btn-active-bg: var(--codast-surface-highest);
+  --bs-btn-active-border-color: var(--codast-border-strong);
+}
+
+summary,
+label,
+.hint,
+.project-location,
+#connection,
+#status,
+.meta {
+  color: var(--codast-muted);
+}
+
+.error {
+  color: var(--codast-danger) !important;
+}
+
+/* Primary accent CTAs and form switches across all 4 themes */
+.form-check-input:checked,
+.form-switch .form-check-input:checked {
+  background-color: var(--codast-accent);
+  border-color: var(--codast-accent);
+}
+
+#send,
+#workspace #sidebar .new-chat,
+#session-dashboard-page .session-list-actions > button:last-child,
+#tool-install,
+#sensitive-text-dialog .btn-primary,
+.codast-primary-btn {
+  background: var(--codast-accent) !important;
+  color: var(--codast-on-accent) !important;
+  border: 1px solid var(--codast-accent) !important;
+  font-weight: 600;
+}
+
+#send:hover:not(:disabled),
+#workspace #sidebar .new-chat:hover:not(:disabled),
+#session-dashboard-page .session-list-actions > button:last-child:hover:not(:disabled),
+#tool-install:hover:not(:disabled),
+#sensitive-text-dialog .btn-primary:hover:not(:disabled),
+.codast-primary-btn:hover:not(:disabled) {
+  background: var(--codast-accent-hover) !important;
+  border-color: var(--codast-accent-hover) !important;
+  color: var(--codast-on-accent) !important;
+}
+
+#setup-next,
+#register-folder,
+#welcome-start,
+.agent-actions > button {
+  background: var(--codast-accent-soft);
+  border-color: var(--codast-accent);
+  color: var(--codast-on-accent-soft);
+  font-weight: 600;
+}
+
+/* 2. Top App Bar and 4-Theme Switcher */
+#workspace > #app-bar {
+  background: var(--codast-surface-low);
+  border-bottom: 1px solid var(--codast-border);
+  height: 52px;
+  min-height: 52px;
+  padding: 4px 12px;
+  gap: 10px;
+}
+
+#app-bar nav a:first-child {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--codast-text);
+}
+
+#app-bar nav a {
+  color: var(--codast-muted);
+}
+
+#app-bar nav [aria-current="page"] {
+  color: var(--codast-text);
+  font-weight: 600;
+}
+
+#app-bar .app-bar-actions > button:hover,
+#app-bar .app-bar-actions > button[aria-expanded="true"],
+#workspace #app-bar #toggle-sidebar:hover {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+}
+
+#notification-count {
+  background: var(--codast-accent);
+  color: var(--codast-on-accent);
+  font-weight: 700;
+}
+
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin-right: 6px;
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius);
+  background: var(--codast-surface-container);
+  flex: none;
+}
+
+.theme-switcher .theme-option-btn {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--codast-radius-sm);
+  background: transparent !important;
+  color: var(--codast-muted) !important;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.theme-switcher .theme-option-btn:hover {
+  background: var(--codast-surface-high) !important;
+  color: var(--codast-text) !important;
+}
+
+.theme-switcher .theme-option-btn[aria-pressed="true"] {
+  background: var(--codast-accent) !important;
+  color: var(--codast-on-accent) !important;
+  font-weight: 600;
+}
+
+#app-bar .app-bar-actions > .theme-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--codast-border);
+  background: var(--codast-surface-container);
+}
+
+.theme-swatch-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--codast-accent);
+  border: 1px solid var(--codast-border-strong);
+}
+
+.theme-menu {
+  width: min(220px, calc(100vw - 24px));
+  padding: 12px;
+}
+
+.theme-menu .theme-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--codast-radius-sm);
+  border-bottom: 0;
+}
+
+.theme-menu .theme-menu-item[aria-pressed="true"] {
+  background: var(--codast-accent-soft);
+  color: var(--codast-on-accent-soft);
+}
+
+.theme-menu-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  flex: none;
+  border: 1px solid var(--codast-border-strong);
+}
+
+.theme-menu-swatch[data-theme-preview="dark"] {
+  background: linear-gradient(135deg, #0f1115 55%, #2563eb 55%);
+}
+
+.theme-menu-swatch[data-theme-preview="light"] {
+  background: linear-gradient(135deg, #f7f8fa 55%, #2563eb 55%);
+}
+
+.theme-menu-swatch[data-theme-preview="swiss-red"] {
+  background: linear-gradient(135deg, #ffffff 55%, #d91e18 55%);
+}
+
+.theme-menu-swatch[data-theme-preview="matte-yellow"] {
+  background: linear-gradient(135deg, #0b0c0e 55%, #facc15 55%);
+}
+
+@media (max-width: 900px) {
+  .theme-switcher {
+    display: none;
+  }
+  #app-bar .app-bar-actions > .theme-menu-toggle {
+    display: inline-flex;
+  }
+}
+
+.shell-menu,
+.project-switcher-menu,
+.execution-menu {
+  background: var(--codast-surface-container);
+  color: var(--codast-text);
+  border: 1px solid var(--codast-border);
+  box-shadow: var(--codast-shadow);
+}
+
+.shell-menu .shell-menu-item:hover,
+.project-switcher-menu button:hover,
+.project-switcher-menu button[aria-pressed="true"] {
+  background: var(--codast-accent-soft);
+  color: var(--codast-on-accent-soft);
+}
+
+/* 3. Left Sidebar & Unified Quick Tools */
+#sidebar,
+.workspace-fold #sidebar {
+  background: var(--codast-surface-low);
+  border-right: 1px solid var(--codast-border);
+}
+
+.workspace-fold #sidebar::backdrop,
+.session-drawer::backdrop,
+#workspace-dialog::backdrop {
+  background: var(--codast-backdrop);
+}
+
+#project-switcher {
+  background: var(--codast-surface-container);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-text);
+  margin-top: 12px;
+  min-height: 54px;
+  padding: 8px 12px;
+}
+
+#project-switcher:hover,
+#project-switcher[aria-expanded="true"] {
+  background: var(--codast-surface-high);
+  border-color: var(--codast-accent);
+}
+
+#sidebar .side-project-links :is(a, #open-dashboard) {
+  background: var(--codast-surface-container);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-text);
+  font-weight: 500;
+}
+
+#sidebar .side-project-links :is(a, #open-dashboard):hover,
+#open-dashboard[aria-current="page"] {
+  background: var(--codast-accent-soft);
+  border-color: var(--codast-accent);
+  color: var(--codast-on-accent-soft);
+}
+
+.side-tool-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.side-tool-links button,
+.side-tool-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 6px;
+  margin: 0;
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-sm);
+  background: transparent;
+  color: var(--codast-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.side-tool-links button:hover,
+.side-tool-links a:hover {
+  background: var(--codast-surface-high);
+  border-color: var(--codast-border-strong);
+  color: var(--codast-text);
+}
+
+#workspace.workspace-fold .chat-list-row {
+  border: 1px solid transparent;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+
+#workspace.workspace-fold .chat-list-row:hover {
+  background: var(--codast-surface-container);
+}
+
+#workspace.workspace-fold .chat-list-row:has(.task.active) {
+  background: var(--codast-accent-soft);
+  border-color: var(--codast-accent);
+}
+
+#task-list .task.active,
+#workspace.workspace-fold .chat-list-row:has(.task.active) .task,
+#sidebar .chat-list-row:has(.task.active) .chat-row-actions .action-icon {
+  background: transparent;
+  color: var(--codast-on-accent-soft);
+  font-weight: 600;
+}
+
+#sidebar .action-icon {
+  color: var(--codast-muted);
+}
+
+#sidebar .action-icon:hover {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+}
+
+/* 4. Session List Dashboard, Summary, Projects & Badges */
+.session-dashboard-page h1 {
+  color: var(--codast-text);
+  font-weight: 700;
+}
+
+.session-filters button {
+  background: var(--codast-surface-container);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-muted);
+  min-height: 36px;
+  padding: 5px 12px;
+  font-weight: 500;
+}
+
+.session-filters button:hover {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+}
+
+.session-filters button[aria-pressed="true"] {
+  background: var(--codast-accent);
+  border-color: var(--codast-accent);
+  color: var(--codast-on-accent);
+  font-weight: 600;
+}
+
+.session-workspace-table thead th {
+  color: var(--codast-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--codast-border);
+}
+
+.session-workspace-table tbody tr {
+  transition: background-color 100ms ease-out;
+}
+
+.session-workspace-table tbody tr:hover {
+  background: var(--codast-surface-low);
+}
+
+.session-workspace-table .session-title-link {
+  color: var(--codast-text);
+  font-weight: 600;
+}
+
+.session-workspace-table .session-title-link:hover {
+  color: var(--codast-accent);
+  background: transparent;
+}
+
+.project-list > li {
+  background: var(--codast-surface-low);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+}
+
+.project-list > li:hover {
+  border-color: var(--codast-accent);
+}
+
+/* Semantic badges tuned for both light and dark themes */
+.work-item-badge,
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+  border: 1px solid var(--codast-border);
+  font-weight: 500;
+}
+
+.work-item-badge[data-tone="running"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="running"] {
+  background: var(--codast-info-bg);
+  color: var(--codast-info);
+  border-color: var(--codast-info-border);
+}
+
+.work-item-badge[data-tone="attention"],
+.work-item-badge[data-tone="paused"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="attention"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="paused"] {
+  background: var(--codast-warning-bg);
+  color: var(--codast-warning);
+  border-color: var(--codast-warning-border);
+}
+
+.work-item-badge[data-tone="blocked"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="blocked"] {
+  background: var(--codast-danger-bg);
+  color: var(--codast-danger);
+  border-color: var(--codast-danger-border);
+}
+
+.work-item-badge[data-tone="done"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="done"] {
+  background: var(--codast-success-bg);
+  color: var(--codast-success);
+  border-color: var(--codast-success-border);
+}
+
+.work-item-badge[data-tone="unknown"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="unknown"] {
+  background: var(--codast-surface-container);
+  color: var(--codast-muted);
+  box-shadow: inset 0 0 0 1px var(--codast-border-strong);
+}
+
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="phase"],
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-tone="ai"] {
+  background: var(--codast-surface-container);
+  color: var(--codast-muted);
+  border: 1px solid var(--codast-border);
+}
+
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-client="codex"] {
+  background: var(--codast-codex-bg);
+  color: var(--codast-codex-fg);
+  border-color: transparent;
+}
+
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-client="claude"] {
+  background: var(--codast-claude-bg);
+  color: var(--codast-claude-fg);
+  border-color: transparent;
+}
+
+:is(.session-dashboard-page, .session-chat-summary) .work-item-badge[data-client="antigravity"] {
+  background: var(--codast-agy-bg);
+  color: var(--codast-agy-fg);
+  border-color: transparent;
+}
+
+#sidebar .side-session-state[data-tone="paused"],
+#sidebar .side-session-state[data-tone="attention"] {
+  color: var(--codast-warning);
+}
+
+#sidebar .side-session-state[data-tone="running"] {
+  color: var(--codast-info);
+}
+
+#sidebar .side-session-state[data-tone="done"] {
+  color: var(--codast-success);
+}
+
+#sidebar .side-session-state[data-tone="unknown"],
+#sidebar .side-session-state[data-tone="neutral"] {
+  color: var(--codast-muted);
+}
+
+/* 5. Chat Session Header, Message Stream, Markdown & Code Viewer */
+.session-chat-summary {
+  background: var(--codast-surface-low);
+  border-bottom: 1px solid var(--codast-border);
+  height: 48px;
+}
+
+.session-tabs button {
+  color: var(--codast-muted);
+}
+
+.session-tabs button[aria-selected="true"] {
+  color: var(--codast-text);
+  border-bottom-color: var(--codast-accent);
+  font-weight: 600;
+}
+
+.session-tabs button:hover {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+}
+
+.workspace-fold .conversation-pane {
+  background: var(--codast-surface);
+}
+
+.message {
+  border-top: 1px solid var(--codast-border);
+}
+
+.message:first-child {
+  border-top: 0;
+}
+
+.message > pre.user {
+  background: var(--codast-bubble-bg);
+  border: 1px solid var(--codast-bubble-border);
+  color: var(--codast-text);
+  border-radius: 10px 4px 10px 10px;
+}
+
+.event.assistant,
+pre.console-output {
+  color: var(--codast-text);
+}
+
+.event.tool,
+.event.file {
+  color: var(--codast-warning);
+}
+
+.markdown-output code {
+  background: var(--codast-code-bg);
+  border: 1px solid var(--codast-border);
+}
+
+.markdown-code {
+  background: var(--codast-code-bg);
+  border-color: var(--codast-border);
+}
+
+.markdown-output th {
+  background: var(--codast-surface-container);
+}
+
+.markdown-output a:hover {
+  color: var(--codast-accent-hover);
+}
+
+.outline-mark {
+  background: var(--codast-border-strong);
+}
+
+.outline-item:hover .outline-mark,
+.outline-item:focus-visible .outline-mark {
+  background: var(--codast-text);
+}
+
+.outline-preview {
+  background: var(--codast-surface-container);
+  border-color: var(--codast-border);
+  color: var(--codast-text);
+  box-shadow: var(--codast-shadow);
+}
+
+#workspace > #code-viewer {
+  background: var(--codast-surface-low);
+  border-left: 1px solid var(--codast-border);
+}
+
+.code-line .line-number {
+  background: var(--codast-surface-low);
+  border-right-color: var(--codast-border);
+  color: var(--codast-muted);
+}
+
+#plan-panel {
+  background: var(--codast-surface-low);
+  border-top: 1px solid var(--codast-border);
+}
+
+/* 6. Docked Prompt Composer (Zero Overlap + 480x500 Regression Fix) */
+#composer,
+.workspace-fold #composer {
+  flex: none;
+  background: var(--codast-surface);
+  border-top: 1px solid var(--codast-border);
+  padding: 10px var(--workspace-gutter, 24px) 14px;
+}
+
+.command-entry,
+.workspace-fold .command-entry {
+  background: var(--codast-surface-container);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+  padding: 6px 8px;
+}
+
+.command-entry:focus-within {
+  border-color: var(--codast-accent);
+  box-shadow: 0 0 0 1px var(--codast-accent);
+}
+
+.workspace-fold #text,
+.command-entry textarea,
+.command-entry #text {
+  background: transparent;
+  border: 0;
+  color: var(--codast-text);
+  min-height: 52px;
+  max-height: min(148px, 22dvh);
+  padding: 6px 8px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.command-entry > .attachment-chips,
+.workspace-fold #attachment-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-height: 36px;
+  margin: 0 4px 6px;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.attachment-chip {
+  flex: none;
+  max-width: 240px;
+  background: var(--codast-surface-high);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-sm);
+  color: var(--codast-text);
+}
+
+.attachment-title {
+  font-size: 12.5px;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--codast-text);
+}
+
+.composer-toolbar,
+.workspace-fold .composer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 2px;
+  flex-wrap: wrap;
+}
+
+.composer-toolbar > select,
+.workspace-fold .composer-toolbar > select {
+  height: 32px;
+  min-height: 32px;
+  background-color: var(--codast-surface-high);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-text);
+  font-size: 12.5px;
+  padding: 3px 26px 3px 8px;
+}
+
+.composer-toolbar > select:hover {
+  background-color: var(--codast-surface-highest);
+}
+
+.model-picker > summary,
+.workspace-fold #execution-summary {
+  height: 32px;
+  min-height: 32px;
+  line-height: 20px;
+  padding: 5px 10px;
+  background: var(--codast-surface-high);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-text);
+  font-size: 12.5px;
+}
+
+.model-picker > summary:hover,
+.model-picker[open] > summary {
+  background: var(--codast-surface-highest);
+  border-color: var(--codast-border-strong);
+}
+
+.composer-toolbar .ultracode-toggle {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  color: var(--codast-text);
+}
+
+.composer-toolbar :is(.attachment-toolbar, .workflow-launch) > .action-icon {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 6px;
+  color: var(--codast-muted);
+}
+
+.composer-toolbar :is(.attachment-toolbar, .workflow-launch) > .action-icon:hover {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+}
+
+.command-entry #send {
+  width: 36px;
+  min-width: 36px;
+  height: 32px !important;
+  min-height: 32px;
+  padding: 5px;
+  border-radius: var(--codast-radius-sm);
+}
+
+.command-entry .attachment-notice {
+  margin: 4px 6px 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Narrow & Short Viewport Fix: pack reasoning effort + execution mode onto ONE row */
+@media (max-width: 620px) {
+  .workspace-fold .composer-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px 2px;
+  }
+  .workspace-fold .attachment-toolbar {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 2px;
+    margin-top: 0;
+  }
+  .workspace-fold #model-picker {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    max-width: 100%;
+  }
+  .workspace-fold .workflow-launch {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .workspace-fold #send {
+    grid-column: 5;
+    grid-row: 1 / 3;
+    align-self: end;
+    margin: 0;
+  }
+  .workspace-fold #reasoning-effort {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    width: 100%;
+    max-width: 100%;
+  }
+  .workspace-fold #mode {
+    grid-column: 3 / 5;
+    grid-row: 2;
+    width: 100%;
+    max-width: 100%;
+  }
+  .workspace-fold .ultracode-toggle {
+    grid-column: 1 / 5;
+    grid-row: 3;
+    min-height: 26px;
+    padding: 2px 4px;
+  }
+  .workspace-fold .ultracode-toggle[hidden] {
+    display: none !important;
+  }
+}
+
+@media (max-height: 550px) {
+  #workspace > #app-bar {
+    height: 44px;
+    min-height: 44px;
+  }
+  .session-chat-summary {
+    height: 40px;
+  }
+  .workspace-fold #composer,
+  #composer {
+    padding: 4px 10px 6px;
+  }
+  .workspace-fold .command-entry {
+    padding: 4px 6px;
+  }
+  .workspace-fold #text {
+    min-height: 36px;
+    max-height: 44px;
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .workspace-fold #attachment-chips,
+  .command-entry > .attachment-chips {
+    max-height: 28px;
+    margin-bottom: 4px;
+  }
+  .attachment-chip {
+    height: 24px;
+  }
+  .attachment-chip .action-icon {
+    width: 24px !important;
+    min-width: 24px;
+    height: 24px;
+    min-height: 24px;
+    padding: 3px !important;
+  }
+  .workspace-fold .composer-toolbar {
+    padding: 2px;
+    gap: 3px;
+  }
+  .workspace-fold .composer-toolbar > select,
+  .workspace-fold #execution-summary,
+  .composer-toolbar :is(.attachment-toolbar, .workflow-launch) > .action-icon,
+  .command-entry #send {
+    height: 28px !important;
+    min-height: 28px;
+    font-size: 12px;
+  }
+  .command-entry .attachment-notice {
+    margin: 2px 4px 0;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .workspace-status > summary {
+    min-height: 34px;
+    padding: 4px 12px;
+  }
+  .workspace-status-body {
+    max-height: 44px;
+  }
+  .workspace-fold #console .conversation-pane {
+    min-height: 92px;
+  }
+}
+
+/* 7. Settings, Unified Plugins & Toolchain Hub, Document Vault */
+.settings-page {
+  background: var(--codast-surface);
+}
+
+.settings-layout > nav {
+  background: var(--codast-surface-low);
+  border-right: 1px solid var(--codast-border);
+}
+
+.settings-layout > nav a:hover,
+.settings-layout > nav .workspace-menu > button:hover {
+  background: var(--codast-surface-high);
+}
+
+.settings-layout > nav a[aria-current="page"] {
+  background: var(--codast-accent-soft);
+  border-color: var(--codast-accent);
+  color: var(--codast-on-accent-soft);
+  font-weight: 600;
+}
+
+.settings-content .usage-panel,
+.settings-content .running-panel,
+.agent-card,
+.tool-card,
+.vault-list article {
+  background: var(--codast-surface-low);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+}
+
+.agent-card:hover {
+  background: var(--codast-surface-container);
+}
+
+.agent-card:has(input:checked) {
+  background: var(--codast-accent-soft);
+  border-color: var(--codast-accent);
+}
+
+.agent-badge {
+  background: var(--codast-surface-high);
+  color: var(--codast-muted);
+}
+
+.agent-badge[data-state="ready"] {
+  background: var(--codast-success-bg);
+  color: var(--codast-success);
+}
+
+.agent-badge[data-state="login"] {
+  background: var(--codast-warning-bg);
+  color: var(--codast-warning);
+}
+
+.agent-badge[data-state="error"] {
+  background: var(--codast-danger-bg);
+  color: var(--codast-danger);
+}
+
+.agent-install > code,
+.vault-comparison pre,
+#sensitive-text-dialog pre,
+.native-thread-preview {
+  background: var(--codast-code-bg);
+  border-color: var(--codast-border);
+  color: var(--codast-text);
+}
+
+/* Unified Plugins & Toolchain Hub polish */
+.plugin-tabs {
+  gap: 6px;
+  border-bottom: 1px solid var(--codast-border);
+}
+
+.plugin-tabs button {
+  border-radius: var(--codast-radius-sm) var(--codast-radius-sm) 0 0 !important;
+  background: transparent;
+  color: var(--codast-muted);
+  font-weight: 500;
+}
+
+.plugin-tabs button[aria-selected="true"] {
+  background: var(--codast-accent-soft);
+  color: var(--codast-on-accent-soft);
+  border-bottom-color: var(--codast-accent);
+  font-weight: 600;
+}
+
+.plugin-card {
+  background: var(--codast-surface-low);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+  margin-bottom: 10px;
+  padding: 14px 16px;
+}
+
+.plugin-list {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.plugin-version,
+.plugin-scope {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: var(--codast-radius-sm);
+  background: var(--codast-surface-high);
+  border: 1px solid var(--codast-border);
+  color: var(--codast-muted);
+  font-size: 11.5px;
+}
+
+.plugin-detail .plugin-scope {
+  margin: 6px 0 0 18px;
+}
+
+.tool-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.tool-account {
+  background: var(--codast-surface-low);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius);
+  padding: 10px 14px;
+  font-weight: 500;
+  color: var(--codast-text);
+}
+
+.tool-help {
+  background: var(--codast-surface-low);
+  border: 1px solid var(--codast-accent);
+  border-radius: var(--codast-radius-lg);
+}
+
+.tool-errors {
+  border-left-color: var(--codast-warning);
+}
+
+/* Document Vault clean theme integration */
+.vault-editor > header {
+  background: transparent;
+}
+
+.vault-reviews {
+  border-top-color: var(--codast-border);
+}
+
+.vault-comparison h3,
+.vault-reviews li {
+  color: var(--codast-muted);
+}
+
+.vault-diff-insert {
+  background: var(--codast-success-bg);
+  border-color: var(--codast-success-border);
+}
+
+.vault-diff-insert .vault-diff-label {
+  color: var(--codast-success);
+}
+
+.vault-diff-delete {
+  background: var(--codast-danger-bg);
+  border-color: var(--codast-danger-border);
+}
+
+.vault-diff-delete .vault-diff-label {
+  color: var(--codast-danger);
+}
+
+.vault-diff-replace {
+  background: var(--codast-warning-bg);
+  border-color: var(--codast-warning-border);
+}
+
+.vault-diff-replace .vault-diff-label {
+  color: var(--codast-warning);
+}
+
+/* 8. Workflow Studio Dialog Upgrade */
+.workflow-dialog {
+  width: min(1140px, 95vw);
+  max-height: 92dvh;
+  background: var(--codast-surface);
+  color: var(--codast-text);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+  box-shadow: var(--codast-shadow);
+}
+
+.workflow-dialog > header {
+  border-bottom: 1px solid var(--codast-border);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.workflow-dialog h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--codast-text);
+}
+
+.workflow-dialog ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 8px;
+}
+
+.workflow-dialog ol > li {
+  padding: 10px 12px;
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius);
+  background: var(--codast-surface-low);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--codast-text);
+}
+
+.workflow-step,
+.workflow-result {
+  background: var(--codast-surface-low);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+}
+
+.workflow-result > summary {
+  font-weight: 600;
+  color: var(--codast-text);
+}
+
+.workflow-storage-error {
+  border-color: var(--codast-border);
+  border-left-color: var(--codast-warning);
+  background: var(--codast-warning-bg);
+  color: var(--codast-warning);
+}
+
+.parallel-state {
+  color: var(--codast-muted);
+  font-weight: 600;
+}
+
+.parallel-state[data-state="running"] {
+  color: var(--codast-info);
+}
+
+.parallel-state[data-state="failed"] {
+  color: var(--codast-danger);
+}
+
+.parallel-state[data-state="question"],
+.parallel-state[data-state="cancelled"] {
+  color: var(--codast-warning);
+}
+
+.parallel-state[data-state="review"],
+.parallel-state[data-state="approved"] {
+  color: var(--codast-success);
+}
+
+/* 9. Dialogs, Toasts & Startup Overlay */
+.session-drawer,
+#workspace-dialog {
+  background: var(--codast-surface);
+  color: var(--codast-text);
+  border: 1px solid var(--codast-border);
+  border-radius: var(--codast-radius-lg);
+  box-shadow: var(--codast-shadow);
+}
+
+.session-drawer h2,
+.account-limit h3 {
+  color: var(--codast-text);
+}
+
+.account-dialog-close {
+  color: var(--codast-muted);
+}
+
+.account-dialog-close:hover {
+  background: var(--codast-surface-high);
+  color: var(--codast-text);
+}
+
+#startup-loading {
+  background: var(--codast-surface);
+  color: var(--codast-text);
+}
+
+#status-toast {
+  background: var(--codast-surface-container);
+  color: var(--codast-text);
+  border-color: var(--codast-border);
+  box-shadow: var(--codast-shadow);
+}
+
+.workspace-status > summary,
+.workspace-status-body {
+  background: var(--codast-surface-low);
+  color: var(--codast-text);
+}
+
+.user-question {
+  background: var(--codast-accent-soft);
+  border-color: var(--codast-accent);
+  color: var(--codast-on-accent-soft);
+}
+
+.user-question h3,
+.user-question > button {
+  color: var(--codast-on-accent-soft);
+}
+
+@media (max-width: 600px) {
+  .workflow-dialog {
+    width: calc(100vw - 16px);
+    padding: 16px;
+  }
+  .workflow-dialog ol {
+    grid-template-columns: 1fr;
+  }
+}

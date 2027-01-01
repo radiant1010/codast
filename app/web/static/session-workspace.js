@@ -39,7 +39,12 @@ if(typeof document!=='undefined')(()=>{
   projectMenu.addEventListener('beforetoggle',event=>switcher.setAttribute('aria-expanded',String(event.newState==='open')));
   const sideSummary=el('a','프로젝트 요약','side-summary-link');sideSummary.href='#dashboard/summary';
   const sideLinks=el('div',undefined,'side-project-links');sideLinks.append(sideSummary,navigation);
-  $('project-panel').replaceWith(switcher,projectMenu,sideLinks);sideLinks.after(document.querySelector('.new-chat'));
+  const sideTools=el('div',undefined,'side-tool-links');sideTools.setAttribute('aria-label','작업 도구 바로가기');
+  const sideWorkflow=button('워크플로',()=>{document.querySelector('.workflow-launch button')?.click();});
+  const sidePlugins=el('a','플러그인');sidePlugins.href='#settings/plugins';
+  const sideVault=el('a','문서함');sideVault.href='#settings/documents';
+  sideTools.append(sideWorkflow,sidePlugins,sideVault);
+  $('project-panel').replaceWith(switcher,projectMenu,sideLinks,sideTools);sideTools.after(document.querySelector('.new-chat'));
   const sessionCount=$('sidebar').querySelector('.chat-navigation h2');
   const archive=$('chat-archive'),archiveHome=archive.parentElement;
   const sessions=document.querySelector('.compact-session-panel'),account=document.querySelector('.codex-account-summary'),environment=document.querySelector('.compact-environment');
@@ -235,7 +240,7 @@ if(typeof document!=='undefined')(()=>{
     const chat=groups.find(group=>group.id===route[1]);
     if(projectReady&&chat&&filter!==chat.task){const id=++routeTicket;void act(async()=>{await switchChat(chat.task,{navigate:false});if(id===routeTicket)renderSelectedContent();});}
     else if(projectReady&&!chat){badges.replaceChildren();goalLine.textContent='이 프로젝트에서 채팅을 찾을 수 없습니다. 대시보드에서 다시 선택하세요.';$('composer').hidden=true;conversationPane.hidden=true;historyPanel.hidden=true;infoPanel.hidden=true;}
-    renderChatSummary();renderSelectedContent();if(tab==='chat')window.resizeComposer?.();
+    renderChatSummary();renderSelectedContent();if(tab==='chat'){window.resizeComposer?.();window.chatState?.applyPendingScroll?.();}
   }
   window.sessionWorkspace={
     selectProject,decorateTasks,renderPath,
@@ -249,6 +254,6 @@ if(typeof document!=='undefined')(()=>{
   };
   window.addEventListener('hashchange',()=>{window.chatState.save();navigate();});
   window.addEventListener('project-names-changed',()=>{renderProjectContext();renderPath();if(!projectsPage.hidden)void refreshProjects();});
-  $('sidebar').addEventListener('click',event=>{if(event.target.closest('#open-dashboard')&&$('sidebar').matches(':popover-open'))$('sidebar').hidePopover();});
+  $('sidebar').addEventListener('click',event=>{if(event.target.closest('#open-dashboard,.side-tool-links a,.side-tool-links button')&&$('sidebar').matches(':popover-open'))$('sidebar').hidePopover();});
   if(!location.hash)location.replace('#dashboard');navigate();
 })();
