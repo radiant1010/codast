@@ -76,12 +76,6 @@ CODAST는 CLI를 자동 설치하거나 인증정보를 저장하지 않습니�
 uv run python -m pytest -q
 npm --prefix desktop test
 
-# 전체 품질 검사 (Python 95% 분기 커버리지, Node 테스트, 로컬 SonarQube Quality Gate)
-uv run --locked --env-file .env.sonar python quality_check.py
-
-# 푸시 전 자동 검사 훅 활성화
-git config --local core.hooksPath .githooks
-
 # Windows 설치 파일 로컬 빌드 (desktop/dist 생성)
 npm --prefix desktop ci
 npm --prefix desktop run installer

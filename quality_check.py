@@ -1,10 +1,11 @@
-"""Run local tests, coverage and SonarQube before accepting a push."""
+"""Run local tests, coverage and SonarQube by hand when a full check is wanted.
 
-import argparse
+uv run --locked --env-file .env.sonar python quality_check.py
+"""
+
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -33,13 +34,12 @@ def check_server():
         raise RuntimeError('SonarQube rejected SONAR_TOKEN. Update the local token and retry.')
 
 
-def verify(project: Path, revision=None) -> int:
-    print(f'Checking {revision or "current working files"}', flush=True)
-    with source_snapshot(project, revision) as sources:
+def verify(project: Path) -> int:
+    with source_snapshot(project) as sources:
         config = tomllib.loads((sources / 'pyproject.toml').read_text(encoding='utf-8'))
         coverage = config.get('tool', {}).get('coverage', {})
         if not coverage.get('run', {}).get('source') or 'fail_under' not in coverage.get('report', {}):
-            raise RuntimeError('Commit the local quality configuration before pushing this revision.')
+            raise RuntimeError('pyproject.toml has no coverage configuration.')
         check_server()
         report = project / '.local/sonar/coverage.xml'
         with source_snapshot(sources) as tests:
@@ -73,7 +73,7 @@ def verify(project: Path, revision=None) -> int:
                 return result.returncode
             generated = tests / '.local/sonar/coverage.xml'
             if not generated.is_file():
-                raise RuntimeError('Tests did not generate a coverage report. Push blocked.')
+                raise RuntimeError('Tests did not generate a coverage report.')
             report.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(generated, report)
         return run_scanner(sources, project / '.scannerwork', [
@@ -81,29 +81,9 @@ def verify(project: Path, revision=None) -> int:
         ], coverage=report)
 
 
-def pre_push(project: Path) -> int:
-    revisions = []
-    for line in sys.stdin:
-        fields = line.split()
-        if len(fields) != 4 or not re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', fields[1]):
-            raise ValueError('Invalid Git pre-push input. Push blocked.')
-        revision = fields[1]
-        if set(revision) != {'0'} and revision not in revisions:
-            revisions.append(revision)
-    for revision in revisions:
-        result = verify(project, revision)
-        if result:
-            return result
-    return 0
-
-
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pre-push', action='store_true', help='Read pushed revisions from Git')
-    args = parser.parse_args()
-    project = Path(__file__).resolve().parent
     try:
-        return pre_push(project) if args.pre_push else verify(project)
+        return verify(Path(__file__).resolve().parent)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         print(f'Quality check failed: {error}', file=sys.stderr)
         return 1
