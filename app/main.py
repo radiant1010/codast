@@ -3,6 +3,7 @@ from pathlib import Path
 import logging
 import os
 import re
+import threading
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -61,6 +62,8 @@ def create_app(workspace_root: Path | None = None, agent=None, db_path: Path | N
     app.state.codex_status = CodexStatus()
     app.state.claude_status = ClaudeStatus()
     from app.core.client_login import ClientLogin
+    app.state.options_cache = {}
+    app.state.options_locks = {client: threading.Lock() for client in ('claude', 'antigravity')}
     app.state.client_login = ClientLogin({'codex': app.state.codex_status, 'claude': app.state.claude_status})
     app.state.session_metrics = SessionMetrics()
     from app.core.session_search import SessionSearch

@@ -6,6 +6,9 @@
   const cascade=el('div',undefined,'exec-cascade'),agentCol=el('div',undefined,'exec-agent-col'),modelCol=el('div',undefined,'exec-model-col'),modelHead=el('div',undefined,'exec-model-head'),modelList=el('div',undefined,'exec-model-list');
   agentCol.setAttribute('role','menu');agentCol.setAttribute('aria-label','AI 에이전트');
   modelList.setAttribute('role','menu');modelList.setAttribute('aria-label','실행 모델');
+  const refresh=el('button','새로고침');
+  refresh.id='refresh-models';refresh.setAttribute('type','button');
+  refresh.setAttribute('aria-label','모델 목록 새로고침');
   modelCol.append(modelHead,modelList,hint);cascade.append(agentCol,modelCol);
   const nativeBox=el('div',undefined,'exec-native-hidden');
   nativeBox.append(modelLabel,model);
@@ -20,28 +23,56 @@
   const names={codex:'Codex',claude:'Claude',antigravity:'Antigravity'};
   const agyFallback={models:[{supportedReasoningEfforts:['low','medium','high','xhigh','max'].map(reasoningEffort=>({reasoningEffort}))}]};
   let modelClient='',previewClient='',ticket=0,rows=[],capabilities={},loading=false,measured=[];
-  const catalogCache={},catalogFailed={},inflight={};
-  const scopeKey=()=>($('project').value||'')+'|'+($('cwd').value||'.');
+  const catalogCache={},catalogFailed={},inflight={},nextCheck={};
+  const scopeKey=()=>JSON.stringify([$('project').value||'',$('cwd').value||'.']);
   const currentRow=()=>rows.find(row=>row.model===(model.value||capabilities.default_model))||(modelClient==='antigravity'?agyFallback.models[0]:null);
   const supported=()=>currentRow()?.available===false?[]:(currentRow()?.supportedReasoningEfforts||[]).map(row=>row.reasoningEffort).filter(value=>value in labels);
   const ultraSupported=()=>modelClient==='claude'&&capabilities.ultracode&&supported().includes('xhigh');
   const unpaidReason=data=>data?.plan_type==='free'?'무료 플랜 (결제 필요)':data?.plan_type==='unauthenticated'?'로그인 필요':null;
 
-  function fetchCatalog(client){
+  function fetchCatalog(client,manual=false){
     const key=client+':'+scopeKey();
-    if(catalogCache[key])return Promise.resolve(catalogCache[key]);
     if(inflight[key])return inflight[key];
-    delete catalogFailed[key];
+    if(!manual&&catalogFailed[key]&&Date.now()<nextCheck[key])return Promise.resolve(catalogFailed[key]);
     const scope=$('project').value?'?project='+encodeURIComponent($('project').value)+'&cwd='+encodeURIComponent($('cwd').value||'.'):'';
-    const path=client==='codex'?'/clients/codex/status'+scope:client==='claude'?'/clients/claude/options':'/clients/antigravity/options';
+    const force=manual?(scope?'&':'?')+'refresh=true':'';
+    const path=client==='codex'?'/clients/codex/status'+scope+force:'/clients/'+client+'/options'+(manual?'?refresh=true':'');
     inflight[key]=api(path).then(data=>{
-      const normalized=client==='antigravity'&&(!data?.models?.length)&&data?.plan_type!=='unauthenticated'?{...data,...agyFallback}:(data||{models:[]});
-      catalogCache[key]=normalized;return normalized;
-    }).catch(error=>{
-      catalogFailed[key]=true;throw error;
+      if(client==='antigravity'&&!data?.models?.length&&data?.plan_type!=='unauthenticated')data={...data,...agyFallback};
+      if(!unpaidReason(data)&&!data?.models?.some(row=>row.model))throw Error('빈 모델 목록');
+      delete catalogFailed[key];
+      nextCheck[key]=Date.now()+60000;
+      catalogCache[key]=data;
+      return data;
+    }).catch(()=>{
+      // Keep the last names visible, without carrying forward plan or capability claims.
+      const previous=catalogCache[key]?.models||[];
+      const fallback=client==='antigravity'?agyFallback:{models:previous.map(row=>({
+        model:row.model,displayName:row.displayName,available:false,unavailableReason:'모델 지원 여부를 확인할 수 없습니다.'
+      }))};
+      nextCheck[key]=Date.now()+15000;
+      catalogFailed[key]=fallback;
+      return fallback;
     }).finally(()=>{delete inflight[key];});
     return inflight[key];
   }
+
+  async function refreshCatalog(client,manual=false){
+    const key=client+':'+scopeKey();
+    if(inflight[key]||(!manual&&Date.now()<nextCheck[key]))return;
+    const request=ticket;
+    const pending=fetchCatalog(client,manual);
+    if(previewClient===client)renderCascade();
+    const data=await pending;
+    if(key!==client+':'+scopeKey()||request!==ticket)return;
+    if(client===modelClient){
+      capabilities=data;rows=data.models||[];
+      populateNativeSelect(model.value);
+      renderEffort(effort.value,ultra.checked);
+    }
+    if(previewClient===client)renderCascade();else updateAgentBadges();
+  }
+  refresh.addEventListener('click',()=>refreshCatalog(previewClient||modelClient,true));
 
   const agentButtons=[];
   let hoverTimer=null;
@@ -51,7 +82,7 @@
     for(const [key,btn,badge] of agentButtons){
       btn.setAttribute('aria-checked',String(key===shown));
       btn.setAttribute('data-active-client',String(key===activeClient));
-      const cached=catalogCache[key+':'+scopeKey()]||(key===activeClient?capabilities:null);
+      const cached=catalogFailed[key+':'+scopeKey()]||catalogCache[key+':'+scopeKey()]||(key===activeClient?capabilities:null);
       const plan=cached?.plan_type;
       if(plan==='free'){badge.textContent='무료';badge.setAttribute('data-plan','free');badge.hidden=false;}
       else if(plan==='unauthenticated'){badge.textContent='로그인';badge.setAttribute('data-plan','unauth');badge.hidden=false;}
@@ -67,11 +98,10 @@
     item.append(dot,el('span',title,'exec-agent-name'),badge,arrow);
     const showAgent=()=>{
       if(hoverTimer){clearTimeout(hoverTimer);hoverTimer=null;}
-      const cacheKey=key+':'+scopeKey();
       const changed=previewClient!==key;
       previewClient=key;
       if(changed)renderCascade();
-      if(!catalogCache[cacheKey]&&!inflight[cacheKey])void fetchCatalog(key).then(()=>{if(previewClient===key)renderCascade();else updateAgentBadges();}).catch(()=>{if(previewClient===key)renderCascade();});
+      void refreshCatalog(key);
     };
     item.addEventListener('click',showAgent);
     item.addEventListener('mouseenter',()=>{
@@ -111,7 +141,7 @@
       :recent?'이 대화에서 마지막으로 확인된 모델입니다. 다음 실행의 모델은 설정에 따라 달라질 수 있습니다. '
       :isLoading?'모델명을 확인하고 있습니다. ':'기본 모델을 확인하지 못했습니다. 목록에서 모델을 선택하면 사용할 모델을 지정할 수 있습니다. ';
     return modelHint+(client==='claude'
-      ?'Claude Code '+(data?.version||'버전 확인 중')+'. 모델은 계정과 연결 환경에 따라 제공됩니다. '+(!data?.ultracode?'Ultracode 켜기는 2.1.284 이상에서 지원합니다.':'Ultracode는 추론 강도와 별도 설정이며 기본은 꺼짐입니다.')
+      ?'Claude Code '+(data?.version||'버전 확인 중')+'. 문서 기준 목록으로 계정별 제공 여부는 다를 수 있습니다. '+(!data?.ultracode?'Ultracode 켜기는 2.1.284 이상에서 지원합니다.':'Ultracode는 추론 강도와 별도 설정이며 기본은 꺼짐입니다.')
       :'모델을 선택하면 지원하는 추론 강도가 표시됩니다.');
   }
 
@@ -133,10 +163,13 @@
     updateAgentBadges();
     const isSame=shown===activeClient;
     const cacheKey=shown+':'+scopeKey();
-    const failed=!isSame&&Boolean(catalogFailed[cacheKey])&&!catalogCache[cacheKey];
-    const data=isSame?capabilities:(catalogCache[cacheKey]||(failed&&shown==='antigravity'?agyFallback:null));
-    const isFetching=isSame?loading:Boolean(inflight[cacheKey]);
+    const failed=catalogFailed[cacheKey];
+    const data=isSame?capabilities:(failed||catalogCache[cacheKey]);
+    const isFetching=(isSame&&loading)||Boolean(inflight[cacheKey]);
+    refresh.disabled=isFetching;
+    refresh.textContent=isFetching?'확인 중…':'새로고침';
     modelHead.textContent=(names[shown]||shown)+' 모델'+(data?.models?.length?' ('+data.models.filter(r=>r.model).length+')':'');
+    modelHead.append(refresh);
     const items=[];
     if(!data&&failed){
       items.push(el('p','연결된 모델 정보를 확인하지 못했습니다','exec-model-empty'));
@@ -158,7 +191,7 @@
         const unavailable=row.available===false||Boolean(planBlocked);
         const reason=row.unavailableReason||planBlocked||(row.minimumVersion?row.minimumVersion+' 이상 필요':'사용 불가');
         const selected=isSame&&model.value===row.model;
-        btn.disabled=unavailable;btn.setAttribute('aria-checked',String(selected));
+        btn.disabled=unavailable||isFetching;btn.setAttribute('aria-checked',String(selected));
         btn.append(el('span',row.displayName||row.model,'exec-model-label'));
         if(unavailable)btn.append(el('span',reason,'exec-model-tag'));
         else btn.append(el('span',selected?'✓':'','exec-model-check'));
@@ -167,7 +200,9 @@
       }
     }
     modelList.replaceChildren(...items);
-    if(!isSame)hint.textContent=hintTextFor(shown,data,'',isFetching);
+    hint.textContent=isFetching?'모델 목록을 확인하고 있습니다.':failed&&shown!=='antigravity'
+      ?(catalogCache[cacheKey]?'조회 실패, 마지막으로 확인한 목록입니다. 지원 여부를 다시 확인하세요.':'모델 목록 조회 실패, 잠시 후 다시 시도하세요.')
+      :hintTextFor(shown,data,isSame?model.value:'',false);
   }
 
   function renderModel(skipCascade=false){
@@ -215,8 +250,6 @@
     if(selected){model.add(new Option(selected+' (저장됨, 확인 중)',selected));model.value=selected;}
     model.disabled=true;renderEffort(reasoning,ultracode);
     try{
-      const key=client+':'+scopeKey();
-      delete catalogCache[key];
       const data=await fetchCatalog(client);
       if(request!==ticket||client!==$('client').value)return;
       capabilities=data;rows=data.models||[];
@@ -241,6 +274,7 @@
   });
   window.validateExecutionSettings=()=>{
     if(!matchesRoute())return;
+    if(inflight[modelClient+':'+scopeKey()]&&!loading)throw Error('모델 목록을 확인하고 있습니다. 잠시 후 다시 시도하세요.');
     const blocked=unpaidReason(capabilities);
     if(blocked)throw Error((names[modelClient]||modelClient)+' 계정은 '+blocked+' 상태라 실행할 수 없습니다.');
     if(currentRow()?.available===false)throw Error(currentRow().unavailableReason||('선택한 모델을 사용하려면 Claude Code '+currentRow().minimumVersion+' 이상이 필요합니다.'));
@@ -260,9 +294,7 @@
     if(!$('model-picker').open){if(hoverTimer){clearTimeout(hoverTimer);hoverTimer=null;}return;}
     previewClient=modelClient||$('client').value||'codex';
     renderCascade();
-    for(const key of Object.keys(names)){
-      if(!catalogCache[key+':'+scopeKey()])void fetchCatalog(key).then(()=>{if($('model-picker').open){if(previewClient===key)renderCascade();else updateAgentBadges();}}).catch(()=>{if($('model-picker').open&&previewClient===key)renderCascade();});
-    }
+    for(const key of Object.keys(names))void refreshCatalog(key);
   });
   ultra.addEventListener('change',()=>renderEffort(effort.value,ultra.checked));
   effort.addEventListener('change',()=>renderEffort(effort.value,ultra.checked));

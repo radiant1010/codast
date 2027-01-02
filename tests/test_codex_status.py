@@ -68,7 +68,7 @@ def test_default_model_cache_is_scoped_to_workspace(monkeypatch):
 def test_model_lookup_uses_registered_workspace_and_rejects_escape(tmp_path):
     app = create_app(tmp_path / 'projects', db_path=tmp_path / 'db.sqlite3')
     calls = []
-    def read(path, cwd=None):
+    def read(path, cwd=None, *, refresh=False):
         calls.append(cwd)
         return {'default_model': 'fixture-model'}
     app.state.codex_status.read = read
@@ -164,3 +164,24 @@ def test_normalize_disables_free_plan_and_upgrade_locked_models():
     assert 'unavailableReason' not in paid['models'][0]
     assert paid['models'][1]['available'] is False
     assert paid['models'][1]['unavailableReason'] == '상위 플랜 필요'
+
+
+def test_manual_refresh_rechecks_models_and_coalesces_repeated_clicks(tmp_path, monkeypatch):
+    monkeypatch.setattr('app.llm.codex_status.executable', lambda *args: 'codex')
+    calls = []
+
+    def query(path):
+        calls.append(path)
+        return {'models_state': 'available', 'models': [{'model': f'example-{len(calls)}'}]}
+
+    app = create_app(tmp_path / 'projects', db_path=tmp_path / 'db.sqlite3')
+    status = app.state.codex_status = CodexStatus(query)
+    with TestClient(app) as client:
+        url = '/api/clients/codex/status'
+        assert client.get(url).json()['models'][0]['model'] == 'example-1'
+        status.expires -= 10
+        assert client.get(url).json()['models'][0]['model'] == 'example-1'
+        for _ in range(2):
+            assert client.get(url, params={'refresh': True}).json()['models'][0]['model'] == 'example-2'
+        assert client.get('/api/session-overview').json()['running'] == []
+    assert len(calls) == 2

@@ -253,3 +253,26 @@ def test_a_folder_dialog_that_fails_points_to_typing_the_path(monkeypatch, outco
     monkeypatch.setattr('app.core.folder_picker.subprocess.run', run)
     with pytest.raises(ValueError, match=message) as error: choose_folder()
     assert '직접 입력' in str(error.value) and 'private' not in str(error.value)
+
+
+def test_claude_model_refresh_checks_cli_again_and_limits_repeats(tmp_path, monkeypatch):
+    calls = []
+
+    def version(path):
+        calls.append(path)
+        return '2.1.200' if len(calls) == 1 else '2.1.300'
+
+    monkeypatch.setattr('app.api.routes.executable', lambda *args: 'claude.exe')
+    monkeypatch.setattr('app.llm.claude_options.claude_version', version)
+    monkeypatch.setattr('app.llm.claude_options.claude_plan', lambda path: ('pro', None))
+    app = create_app(tmp_path/'ws')
+    with TestClient(app) as client:
+        url = '/api/clients/claude/options'
+        assert not client.get(url).json()['ultracode']
+        key = ('claude', 'claude.exe')
+        checked, data = app.state.options_cache[key]
+        app.state.options_cache[key] = (checked - 10, data)
+        assert not client.get(url).json()['ultracode']
+        for _ in range(2):
+            assert client.get(url, params={'refresh': True}).json()['ultracode']
+    assert len(calls) == 2

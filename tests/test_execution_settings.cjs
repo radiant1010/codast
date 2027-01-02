@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync('app/web/static/execution-settings.js','utf8');
 // Small DOM fixture for async settings transitions, without a browser dependency.
-function screen(api){
+function screen(api,now=Date.now){
   const nodes={};
   class Element {
     constructor(tag='div',text=''){this.tag=tag;this.textContent=text;this.options=[];this.listeners={};this._value='';this.checked=false;}
@@ -22,7 +22,7 @@ function screen(api){
   nodes.client.value='codex';
   const context={window:{chatState:{save(){}}},document:{addEventListener(){}},$:id=>nodes[id],
     el:(tag,text)=>new Element(tag,text),Option:class{constructor(text,value){this.textContent=text;this.value=value;this.disabled=false;}},
-    api,notice(){},act:fn=>fn()};
+    api,Date:{now},notice(){},act:fn=>fn()};
   vm.runInNewContext(source,context);return {nodes,settings:context.window};
 }
 const row=(model,efforts,extra={})=>({model,displayName:model,supportedReasoningEfforts:efforts.map(reasoningEffort=>({reasoningEffort})),...extra});
@@ -221,4 +221,78 @@ for(const [command,matches] of [['/agy 요청',true],['/antigravity 요청',true
   const ui=screen(async()=>({models:[]}));
   ui.nodes.client.value='antigravity';await ui.settings.loadModelChoices('gemini-saved');ui.nodes.text.value=command;
   assert.equal(ui.settings.selectedExecutionModel(),matches?'gemini-saved':null);
+});
+
+test('refresh coalesces requests, preserves a removed model and rechecks effort',async()=>{
+  const paths=[];
+  let resolve;
+  const ui=screen(path=>{
+    paths.push(path);
+    if(paths.length===1)return Promise.resolve({models:[row('first',['high'])]});
+    return new Promise(done=>{resolve=done;});
+  });
+  ui.nodes.project.value='sample';
+  await ui.settings.loadModelChoices('first','high');
+  const refresh=ui.nodes['refresh-models'];
+  const pending=refresh.listeners.click();
+  assert.equal(refresh.disabled,true);
+  refresh.listeners.click();
+  resolve({models:[row('second',['low'])]});
+  await pending;
+  assert.equal(paths.length,2);
+  assert.match(paths[1],/project=sample&cwd=\.&refresh=true$/);
+  assert.equal(refresh.disabled,false);
+  assert.equal(ui.settings.selectedExecutionModel(),'first');
+  assert.equal(ui.nodes['execution-model'].options[1].value,'second');
+  assert.match(ui.nodes['execution-summary'].textContent,/지원 미확인/);
+  assert.throws(()=>ui.settings.validateExecutionSettings(),/지원 여부/);
+});
+
+test('empty or failed lookup shows the previous list only in the same workspace',async()=>{
+  let result={models:[row('saved',['high'])]};
+  const ui=screen(async()=>{if(!result)throw Error('offline');return result;});
+  await ui.settings.loadModelChoices('saved','high');
+  for(result of [{models:[]},null]){
+    await ui.nodes['refresh-models'].listeners.click();
+    assert.match(ui.nodes['execution-hint'].textContent,/마지막/);
+    assert.equal(ui.settings.selectedConfiguredModel(),'saved');
+    assert.throws(()=>ui.settings.validateExecutionSettings(),/지원 여부/);
+  }
+  ui.nodes.project.value='another';
+  await ui.settings.loadModelChoices();
+  assert.doesNotMatch(ui.nodes['execution-hint'].textContent,/마지막/);
+  assert.equal(ui.nodes['execution-model'].options.length,1);
+});
+
+test('Claude refresh uses the new CLI version without silently unchecking Ultracode',async()=>{
+  let version='2.1.284';
+  const ui=screen(async()=>({version,ultracode:version==='2.1.284',models:[row('opus',['xhigh'])]}));
+  ui.nodes.client.value='claude';
+  await ui.settings.loadModelChoices('opus','xhigh',true);
+  version='2.1.200';
+  await ui.nodes['refresh-models'].listeners.click();
+  assert.equal(ui.settings.selectedReasoningSettings().ultracode,true);
+  assert.match(ui.nodes['execution-hint'].textContent,/2\.1\.200/);
+  assert.throws(()=>ui.settings.validateExecutionSettings(),/Ultracode/);
+});
+
+test('reopening the picker rechecks expired catalogs only and backs off on failure',async()=>{
+  let now=100000,calls=0;
+  const ui=screen(async path=>{
+    if(!path.includes('/codex/'))return {models:[row('other',[])]};
+    calls++;
+    if(calls===2)throw Error('offline');
+    return {models:[row('model-'+calls,[])]};
+  },()=>now);
+  await ui.settings.loadModelChoices();
+  const picker=ui.nodes['model-picker'];
+  picker.open=true;
+  async function openAfter(ms){
+    now+=ms;picker.listeners.toggle();await new Promise(resolve=>setImmediate(resolve));
+  }
+  await openAfter(59000);assert.equal(calls,1);
+  await openAfter(1001);assert.equal(calls,2);
+  await openAfter(10000);assert.equal(calls,2);
+  await openAfter(5001);assert.equal(calls,3);
+  assert.equal(ui.nodes['execution-model'].options[1].value,'model-3');
 });
