@@ -143,11 +143,13 @@ class CodexStatus:
         self.key = None
         self.expires = 0
 
-    def read(self, configured='', cwd=None):
+    def read(self, configured='', cwd=None, *, refresh=False):
         key = (configured, cwd)
         with self.lock:
             if self.cached is not None and self.key == key and time.monotonic() < self.expires:
-                return self.cached
+                # Coalesce concurrent manual requests even when they waited on the lock.
+                if not refresh or time.monotonic() - (self.expires - self.ttl) < 5:
+                    return self.cached
             result = {'client': 'codex', 'source': 'codex app-server', 'scope': 'account',
                       'models': [], 'limits': [], 'models_state': 'unavailable', 'limits_state': 'unavailable',
                       'execution_model_state': 'not_collected', 'context_state': 'not_collected'}

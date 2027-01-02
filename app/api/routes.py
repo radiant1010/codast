@@ -93,14 +93,14 @@ def attach_codex_thread(name: str, identity: str, body: TaskUpdate, request: Req
 
 
 @router.get('/clients/codex/status')
-def codex_status(request: Request, project: str | None = None, cwd: str = '.'):
+def codex_status(request: Request, project: str | None = None, cwd: str = '.', refresh: bool = False):
     s = service(request)
     if project:
         path = s.policy.file_path(s.projects.select(project), cwd)
         if not path.is_dir():
             raise FileNotFoundError('작업 폴더를 찾을 수 없습니다.')
-        return request.app.state.codex_status.read(s.storage.client_path('codex'), cwd=str(path))
-    return request.app.state.codex_status.read(s.storage.client_path('codex'))
+        return request.app.state.codex_status.read(s.storage.client_path('codex'), cwd=str(path), refresh=refresh)
+    return request.app.state.codex_status.read(s.storage.client_path('codex'), refresh=refresh)
 
 
 @router.get('/clients/claude/status')
@@ -116,19 +116,16 @@ async def clients(request: Request):
     return {'clients': [{**row, 'login': request.app.state.client_login.view(row['client'])} for row in rows]}
 
 
-def _cached_options(request: Request, client: str, path: str, loader):
+def _cached_options(request: Request, client: str, path: str, loader, refresh: bool):
     import time
-    cache = getattr(request.app.state, 'options_cache', None)
-    if cache is None:
-        cache = {}
-        request.app.state.options_cache = cache
-    now = time.monotonic()
-    entry = cache.get((client, path))
-    if entry and now < entry[0]:
-        return entry[1]
-    data = loader(path)
-    cache[(client, path)] = (now + 60, data)
-    return data
+    cache = request.app.state.options_cache
+    with request.app.state.options_locks[client]:
+        entry = cache.get((client, path))
+        if entry and time.monotonic() - entry[0] < (5 if refresh else 60):
+            return entry[1]
+        data = loader(path)
+        cache[(client, path)] = (time.monotonic(), data)
+        return data
 
 
 def _clear_options_cache(request: Request, client: str):
@@ -147,17 +144,17 @@ async def login_client(client: str, request: Request):
 
 
 @router.get('/clients/claude/options')
-def claude_execution_options(request: Request):
+def claude_execution_options(request: Request, refresh: bool = False):
     from app.llm.claude_options import claude_options
     path = executable('claude', service(request).storage.client_path('claude'))
-    return _cached_options(request, 'claude', path, claude_options)
+    return _cached_options(request, 'claude', path, claude_options, refresh)
 
 
 @router.get('/clients/antigravity/options')
-def antigravity_execution_options(request: Request):
+def antigravity_execution_options(request: Request, refresh: bool = False):
     from app.llm.antigravity_options import antigravity_options
     path = executable('antigravity', service(request).storage.client_path('antigravity'))
-    return _cached_options(request, 'antigravity', path, antigravity_options)
+    return _cached_options(request, 'antigravity', path, antigravity_options, refresh)
 
 
 @router.post('/connections/check')
